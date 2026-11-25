@@ -61,6 +61,8 @@ export class Server {
             });
             await this.applySettings();
         } catch(error) {
+            try {await client.dispose();}catch{/* A failed transport can already be closed. */}
+            for(const subscription of this.subscriptions)subscription.dispose();this.subscriptions=[];
             this.output.appendLine(`Server startup failed: ${String(error)}`);this.status.text='LuauXTX: Error';
             void vscode.window.showErrorMessage('LuauXTX language server failed to start. See LuauXTX output.');
             this.client=undefined;

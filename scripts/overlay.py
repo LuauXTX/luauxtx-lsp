@@ -16,7 +16,8 @@ def patch(name, replacements):
         text = text.replace(before, after, 1)
     destination = output / name
     destination.parent.mkdir(parents=True, exist_ok=True)
-    destination.write_text(text, encoding="utf-8", newline="\n")
+    if not destination.exists() or destination.read_text(encoding="utf-8") != text:
+        destination.write_text(text, encoding="utf-8", newline="\n")
 
 patch("src/platform/LSPPlatform.cpp", [
     ('#include "Platform/LSPPlatform.hpp"', '#include "Platform/LSPPlatform.hpp"\n#include "XtxPlatform.hpp"'),
@@ -28,6 +29,12 @@ patch("src/Workspace.cpp", [
     ('auto& tagRegisterGlobals =', 'loadDefinitionFile("@luauxtx", xtx::readAsset("luauxtx.d.luau"));\n    auto& tagRegisterGlobals ='),
     ('if (configuration.plugins.enabled && !configuration.plugins.paths.empty())',
      'if (false) // LuauXTX never executes workspace plugins'),
+    ('change.uri.filename() == ".luaurc" ||',
+     'change.uri.filename() == ".xtpkg-imports.json" || change.uri.filename() == "xtpkg.toml" || change.uri.filename() == "xtpkg.lock" || change.uri.filename() == ".luaurc" ||'),
+    ('auto& textDocument = fileResolver.managedFiles.at(uri);',
+     'auto& textDocument = fileResolver.managedFiles.at(uri);\n    if (params.textDocument.version <= textDocument.version()) return;'),
+    ('Luau::FileUtils::traverseDirectoryRecursive(directory,', 'xtx::traverseSources(directory,'),
+    ('moduleNames.size() >= config.index.maxFiles', 'moduleNames.size() >= std::min<size_t>(config.index.maxFiles, 10000)'),
 ])
 patch("src/WorkspaceFileResolver.cpp", [
     ('#include <optional>', '#include <optional>\n#include "ModuleResolver.hpp"'),
@@ -35,7 +42,65 @@ patch("src/WorkspaceFileResolver.cpp", [
     ('if (std::optional<std::string> contents = Luau::FileUtils::readFile(luauConfigPath.fsPath()))',
      'if (std::optional<std::string> contents = std::nullopt) // Executable config is disabled'),
     ('if (base && isInitLuauFile(uri))', 'if (false) // LuauXTX init files resolve from their own directory'),
+    ('return getTextDocument(getUri(name));', '''if (auto document = getTextDocument(getUri(name))) return document;
+    for (const auto& [uri, document] : managedFiles)
+        if (uri.scheme == "file" && getModuleName(uri) == name) return &document;
+    return nullptr;'''),
+    ('if (auto* textDoc = getTextDocument(uri))', 'if (auto* textDoc = getTextDocumentFromModuleName(name))'),
 ])
+patch("src/platform/StringRequireAutoImporter.cpp", [
+    ('#include "Platform/StringRequireAutoImporter.hpp"', '#include "Platform/StringRequireAutoImporter.hpp"\n#include "XtxPlatform.hpp"'),
+    ('auto name = requireNameFromModuleName(moduleName);',
+     'auto name = xtx::packageVariableName(ctx.from, moduleName).value_or(requireNameFromModuleName(moduleName));\n        if (xtx::alreadyImported(ctx, moduleName)) return;'),
+    ('if (isInitLuauFile(from))', 'if (false) // LuauXTX resolves init files from their own directory'),
+])
+patch("src/LanguageServer.cpp", [
+    ('watchers.push_back(lsp::FileSystemWatcher{"**/.luaurc"});', '''watchers.push_back(lsp::FileSystemWatcher{"**/.luaurc"});
+        watchers.push_back(lsp::FileSystemWatcher{"**/packages/.xtpkg-imports.json"});
+        watchers.push_back(lsp::FileSystemWatcher{"**/xtpkg.toml"});
+        watchers.push_back(lsp::FileSystemWatcher{"**/xtpkg.lock"});'''),
+    ('if (client->readRawMessage(jsonString))', 'if (!client->readRawMessage(jsonString)) std::exit(1);\n        else'),
+])
+patch("src/LuauFileUtils.cpp", [('if (length < 0)', 'if (length < 0 || length > 2 * 1024 * 1024)')])
+patch("src/transport/StdioTransport.cpp", [
+    ('std::getline(std::cin, output);\n    return true;', '''output.clear(); char character;
+    while (std::cin.get(character)) {
+        if (character == '\\n') return true;
+        if (output.size() >= 4096) return false;
+        output.push_back(character);
+    }
+    return false;'''),
+])
+original = (source / 'src/JsonRpc.cpp').read_text(encoding='utf-8')
+begin = original.index('    unsigned int contentLength = 0;', original.index('bool readRawMessage'))
+end = original.index('\n}', begin)
+patch('src/JsonRpc.cpp', [(original[begin:end], '''    unsigned int contentLength = 0;
+    bool found = false;
+    std::string line;
+    for (unsigned headers = 0;; ++headers) {
+        if (headers >= 32 || !transport->readLine(line)) return false;
+        trim_end(line);
+        if (line.empty()) break;
+        const auto colon = line.find(':');
+        if (colon == std::string::npos) return false;
+        auto key = line.substr(0, colon);
+        for (char& c : key) if (c >= 'A' && c <= 'Z') c += 'a' - 'A';
+        if (key != "content-length") continue;
+        if (found) return false;
+        found = true;
+        auto number = line.substr(colon + 1);
+        const auto first = number.find_first_not_of(" \\t");
+        if (first == std::string::npos) return false;
+        number.erase(0, first);
+        for (char c : number) {
+            if (c < '0' || c > '9' || contentLength > (32 * 1024 * 1024 - (c - '0')) / 10) return false;
+            contentLength = contentLength * 10 + (c - '0');
+        }
+    }
+    if (!found || !contentLength) return false;
+    output.resize(contentLength);
+    transport->read(output.data(), contentLength);
+    return true;''')])
 patch("src/include/LSP/ClientConfiguration.hpp", [
     ('bool enableFragmentAutocomplete = true;', 'bool enableFragmentAutocomplete = false;'),
     ('bool autocompleteEnd = false;\n    std::vector<std::string> ignoreGlobs',

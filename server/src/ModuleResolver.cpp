@@ -3,6 +3,8 @@
 #include <algorithm>
 #include <fstream>
 #include <cctype>
+#include <memory>
+#include <mutex>
 
 namespace xtx {
 static bool reserved(std::string part) {
@@ -45,13 +47,23 @@ std::optional<fs::path> resolveFile(const fs::path& path) {
     }
     return std::nullopt;
 }
-static nlohmann::json readMap(const fs::path& path) {
+struct CachedMap {fs::file_time_type time;uintmax_t size;std::shared_ptr<const nlohmann::json> data;};
+static std::unordered_map<std::string,CachedMap> maps;
+static std::mutex mapMutex;
+void clearImportMapCache(){std::lock_guard<std::mutex> lock(mapMutex);maps.clear();}
+static std::shared_ptr<const nlohmann::json> readMap(const fs::path& path) {
+    std::lock_guard<std::mutex> lock(mapMutex);
     std::error_code ec;auto size=fs::file_size(path,ec);
     if(ec||size>2*1024*1024)throw std::runtime_error("Import map is unreadable or exceeds 2 MiB");
+    const auto key=canonicalPath(path);const auto time=fs::last_write_time(path);
+    auto cached=maps.find(key);if(cached!=maps.end()&&cached->second.time==time&&cached->second.size==size)return cached->second.data;
     std::ifstream input(path,std::ios::binary);std::string text(size,'\0');
     if(!input.read(text.data(),static_cast<std::streamsize>(size)))throw std::runtime_error("Cannot read import map");
     auto json=nlohmann::json::parse(text);
-    if(!json.is_object())throw std::runtime_error("Import map must be an object");return json;
+    if(!json.is_object())throw std::runtime_error("Import map must be an object");
+    // At most sixteen 2 MiB maps; shared readers remain valid across eviction.
+    if(maps.size()>=16)maps.clear();
+    auto data=std::make_shared<const nlohmann::json>(std::move(json));maps[key]={time,size,data};return data;
 }
 static bool inside(const fs::path& path,const fs::path& parent) {
     auto a=path.begin(),b=parent.begin();for(;b!=parent.end();++a,++b)if(a==path.end()||*a!=*b)return false;return true;
@@ -91,8 +103,8 @@ Resolution resolve(const fs::path& importer,const std::string& specifier,const s
             auto packages=ancestor/"packages";auto map=packages/".xtpkg-imports.json";
             std::error_code ec;
             if(fs::exists(map,ec)) {
-                auto json=readMap(map);auto found=json.find(specifier);
-                if(found!=json.end())return {entry(packages,*found),{},{}};
+                auto json=readMap(map);auto found=json->find(specifier);
+                if(found!=json->end())return {entry(packages,*found),{},{}};
             }
             auto parent=ancestor.parent_path();if(parent==ancestor)break;ancestor=parent;
         }
@@ -105,7 +117,7 @@ std::unordered_map<std::string,fs::path> installedPackages(const fs::path& impor
         auto packages=ancestor/"packages";auto map=packages/".xtpkg-imports.json";std::error_code ec;
         if(fs::exists(map,ec))try {
             auto json=readMap(map);
-            for(auto it=json.begin();it!=json.end();++it)if(!seen[it.key()]) {
+            for(auto it=json->begin();it!=json->end();++it)if(!seen[it.key()]) {
                 seen[it.key()]=true;if(validPackageName(it.key()))try{result[it.key()]=entry(packages,it.value());}catch(...){}
             }
         }catch(...){break;}

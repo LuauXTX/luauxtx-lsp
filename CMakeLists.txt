@@ -28,6 +28,11 @@ set_property(TARGET Luau.LanguageServer PROPERTY SOURCES "${replaced_sources}")
 target_sources(Luau.LanguageServer PRIVATE server/src/ModuleResolver.cpp server/src/XtxPlatform.cpp)
 target_include_directories(Luau.LanguageServer PUBLIC "${CMAKE_SOURCE_DIR}/server/include")
 target_include_directories(Luau.LanguageServer BEFORE PUBLIC "${CMAKE_BINARY_DIR}/overlay/src/include")
+foreach(consumer Luau.LanguageServer.CLI Luau.LanguageServer.Test)
+    # These targets also have a PRIVATE upstream include directory. It must not
+    # precede the overlay: different ClientConfiguration layouts corrupt memory.
+    target_include_directories(${consumer} BEFORE PRIVATE "${CMAKE_BINARY_DIR}/overlay/src/include")
+endforeach()
 target_compile_definitions(Luau.LanguageServer PRIVATE XTX_DEFINITIONS_DIR="${CMAKE_SOURCE_DIR}/definitions")
 set_target_properties(Luau.LanguageServer.CLI PROPERTIES OUTPUT_NAME luauxtx-lsp)
 add_custom_target(luauxtx-lsp ALL DEPENDS Luau.LanguageServer.CLI)

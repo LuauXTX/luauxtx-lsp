@@ -69,7 +69,8 @@ export function validRange(value:string):boolean {
 export function validSpec(value:string):boolean {
     if(!value||value.length>2048||/[\x00-\x1f\x7f]/.test(value))return false;
     if(value.startsWith('path:'))return value.length>5;
-    if(value.startsWith('./')||value.startsWith('../')||value.startsWith('/')||/^[A-Za-z]:[/\\]/.test(value))return true;
+    const portable=value.replace(/\\/g,'/');
+    if(portable.startsWith('./')||portable.startsWith('../')||portable.startsWith('/')||/^[A-Za-z]:\//.test(portable))return true;
     if(value.startsWith('git+')){const match=/^git\+(https:\/\/.+)#([0-9a-f]{40})$/.exec(value);return !!match&&validRepository(match[1]);}
     return validRange(value);
 }

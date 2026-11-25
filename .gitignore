@@ -4,6 +4,11 @@
 /vscode/node_modules/
 /vscode/out/
 /vscode/bin/
+/vscode/README.md
+/vscode/LICENSE
+/vscode/CHANGELOG.md
+/vscode/THIRD_PARTY_NOTICES.md
+/vscode/.vscode-test/
 *.vsix
 __pycache__/
 .DS_Store

@@ -1,5 +1,9 @@
 -- Filesystem API declarations. These files are parsed, never executed.
-type Promise<T> = {await: (self: Promise<T>) -> T, andThen: <U>(self: Promise<T>, fulfilled: (T)->U, rejected: ((any)->U)?) -> Promise<U>, catch: (self: Promise<T>, rejected: (any)->any) -> Promise<any>}
+type Promise<T...> = {
+    await: (self:Promise<T...>)->T...,
+    andThen: <U...>(self:Promise<T...>,fulfilled:((T...)->U...)?,rejected:((any)->U...)?)->Promise<U...>,
+    catch: <U...>(self:Promise<T...>,rejected:(any)->U...)->Promise<U...>,
+}
 export type Stat = {isFile: boolean, isDirectory: boolean, size: number}
 type FileSystem = {
     read: (path: string) -> Promise<string>, write: (path: string, contents: string) -> Promise<nil>,

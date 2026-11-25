@@ -4,6 +4,7 @@
 #include "Luau/AstQuery.h"
 #include <fstream>
 #include <unordered_set>
+#include <chrono>
 #ifdef _WIN32
 #define NOMINMAX
 #include <windows.h>
@@ -14,6 +15,43 @@
 #endif
 
 namespace xtx {
+void traverseSources(const std::string& directory, const std::function<void(const std::string&)>& visit) {
+    const auto deadline=std::chrono::steady_clock::now()+std::chrono::seconds(3);
+    std::error_code ec;size_t count=0,bytes=0;
+    for(fs::recursive_directory_iterator i(fs::u8path(directory),fs::directory_options::skip_permission_denied,ec),end;i!=end;i.increment(ec)) {
+        if(ec||++count>50000||bytes>64*1024*1024||std::chrono::steady_clock::now()>deadline)break;
+        auto name=i->path().filename().u8string();
+        if(i->is_symlink(ec)){i.disable_recursion_pending();continue;}
+        if(i->is_directory(ec)) {
+            if(name==".git"||name=="node_modules"||name=="build"||name=="local"||name.rfind(".xtpkg-",0)==0)i.disable_recursion_pending();
+            continue;
+        }
+        auto extension=i->path().extension();
+        if(extension!=".lua"&&extension!=".luau")continue;
+        auto size=i->file_size(ec);if(ec||size>2*1024*1024)continue;
+        bytes+=static_cast<size_t>(size);visit(i->path().generic_u8string());
+    }
+}
+std::optional<std::string> packageVariableName(const std::string& from,const std::string& target) {
+    for(const auto& [name,path]:installedPackages(fs::u8path(from)))if(canonicalPath(path)==target) {
+        auto shortName=name.substr(name.find_last_of('/')==std::string::npos?0:name.find_last_of('/')+1);
+        return Luau::LanguageServer::AutoImports::makeValidVariableName(shortName);
+    }
+    return std::nullopt;
+}
+bool alreadyImported(const Luau::LanguageServer::AutoImports::StringRequireAutoImporterContext& ctx,const std::string& target) {
+    for(const auto& group:ctx.importsVisitor->requiresMap)for(const auto& [_,statement]:group) {
+        for(auto* value:statement->values)if(auto* call=value->as<Luau::AstExprCall>()) {
+            if(call->args.size!=1)continue;
+            auto* literal=call->args.data[0]->as<Luau::AstExprConstantString>();if(!literal)continue;
+            const Luau::ModuleInfo context{ctx.from};
+            const auto info=ctx.workspaceFolder->platform->resolveStringRequire(&context,
+                std::string(literal->value.data,literal->value.size),ctx.workspaceFolder->limits);
+            if(info&&info->name==target)return true;
+        }
+    }
+    return false;
+}
 fs::path definitionsDirectory() {
     static fs::path location=[] {
         fs::path executable;
@@ -63,6 +101,7 @@ std::optional<Luau::ModuleInfo> Platform::resolveStringRequire(const Luau::Modul
 void Platform::onDidChangeWatchedFiles(const lsp::FileEvent& change) {
     auto name=change.uri.filename();
     if(name==".xtpkg-imports.json"||name=="xtpkg.toml"||name=="xtpkg.lock") {
+        clearImportMapCache();
         // Import-map swaps can change every require edge in this owning workspace.
         for(const auto& [module,_]:workspaceFolder->frontend.sourceNodes)workspaceFolder->frontend.markDirty(module);
     }
@@ -77,6 +116,16 @@ void Platform::handleCompletion(const TextDocument& document,const Luau::SourceM
     std::string prefix(literal->value.data,literal->value.size);
     auto begin=literal->location.begin;begin.column+=1;auto end=literal->location.end;if(end.column>0)end.column-=1;
     std::vector<std::string> names;
+    if(prefix.rfind("./",0)==0||prefix.rfind("../",0)==0||fs::u8path(prefix).is_absolute()) {
+        const auto slash=prefix.find_last_of('/');auto typedDirectory=prefix.substr(0,slash+1);
+        auto directory=fs::u8path(source.name).parent_path()/fs::u8path(typedDirectory);std::error_code ec;size_t count=0;
+        for(fs::directory_iterator i(directory,fs::directory_options::skip_permission_denied,ec),end;i!=end&&count++<2000;i.increment(ec)) {
+            if(ec)break;
+            auto name=i->path().filename().u8string();
+            if(i->is_directory(ec))names.push_back(typedDirectory+name+"/");
+            else if(i->path().extension()==".lua"||i->path().extension()==".luau")names.push_back(typedDirectory+i->path().stem().u8string());
+        }
+    }
     for(const auto& [name,_]:installedPackages(fs::u8path(source.name)))names.push_back(name);
     for(const auto& name:natives)names.push_back("@luauxtx/"+name);
     std::unordered_set<std::string> existing;for(const auto& item:items)existing.insert(item.label);

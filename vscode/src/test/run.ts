@@ -8,6 +8,7 @@ async function main() {
         const workspace=path.join(profile,'workspace');fs.mkdirSync(workspace);
         fs.writeFileSync(path.join(workspace,'xtpkg.toml'),'[package]\nname="extension-tests"\nversion="0.1.0"\nentry="main.luau"\n');
         const env={...process.env};delete env.ELECTRON_RUN_AS_NODE;
+        delete process.env.ELECTRON_RUN_AS_NODE;
         await runTests({extensionDevelopmentPath:path.resolve(__dirname,'../..'),extensionTestsPath:path.resolve(__dirname,'suite/index'),
             vscodeExecutablePath:process.env.XTX_TEST_VSCODE||undefined,
             launchArgs:[workspace,'--user-data-dir',path.join(profile,'data'),'--extensions-dir',path.join(profile,'extensions'),'--disable-workspace-trust','--disable-gpu','--skip-welcome','--skip-release-notes','--no-sandbox'],

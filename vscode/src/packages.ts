@@ -1,5 +1,6 @@
 import * as fs from 'node:fs';
 import * as path from 'node:path';
+import * as os from 'node:os';
 import {validName} from './manifest';
 export interface Package {name:string;entry:string;root:string;version?:string}
 export function readBounded(filename:string,limit=2*1024*1024):string {
@@ -51,5 +52,21 @@ export function cachedPackageNames(directory:string):string[] {
         const index=JSON.parse(readBounded(path.join(registry,'index.json')));
         for(const name of Object.keys(index.packages??{}).slice(0,10000))if(validName(name))names.add(name);
     }catch{/* No local registry index. Network access is never attempted. */}
+    const cache=process.env.XTPKG_CACHE_DIR??(process.platform==='win32'?path.join(process.env.LOCALAPPDATA??os.homedir(),'xtpkg/cache'):path.join(process.env.XDG_CACHE_HOME??path.join(os.homedir(),'.cache'),'xtpkg'));
+    // A bounded scan of existing XTPKG metadata; never refresh/download it.
+    try {
+        let budget=8*1024*1024;
+        for(const file of fs.readdirSync(path.join(cache,'metadata')).filter(name=>/^[a-f0-9]{64}\.json$/.test(name)).slice(0,256)) {
+            try {
+                const text=readBounded(path.join(cache,'metadata',file),Math.min(budget,1024*1024));budget-=Buffer.byteLength(text);
+                const data=JSON.parse(text).data;
+                if(data&&typeof data==='object') {
+                    if(typeof data.name==='string'&&validName(data.name))names.add(data.name);
+                    if(data.packages&&typeof data.packages==='object')for(const name of Object.keys(data.packages).slice(0,10000))if(validName(name))names.add(name);
+                }
+            }catch{/* Corrupt cache metadata is never executable or authoritative. */}
+            if(budget<=0)break;
+        }
+    }catch{/* No metadata cache yet. */}
     return [...names].sort();
 }
