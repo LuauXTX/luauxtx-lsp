@@ -46,6 +46,9 @@ def main():
             diagnostics=c.request('textDocument/diagnostic',{'textDocument':{'uri':main.as_uri()}})
             actions=c.request('textDocument/codeAction',{'textDocument':{'uri':main.as_uri()},'range':{'start':{'line':1,'character':0},'end':{'line':1,'character':6}},'context':{'diagnostics':diagnostics['items']}})
             assert any('scope/widget' in json.dumps(action.get('edit',{})) for action in actions),actions
+            text='--!strict\ngf';change(text)
+            items=request('completion',text,'gf',2)
+            assert any(i['label']=='gfx' and '@luauxtx/gfx' in json.dumps(i.get('additionalTextEdits',[])) for i in items),items
             # Require-string suggestions must contain actual runtime spellings.
             text='local module=require("scope/w")';change(text)
             items=request('completion',text,'scope/w',7);assert any(i['label']=='scope/widget' for i in items),items

@@ -125,4 +125,29 @@ std::unordered_map<std::string,fs::path> installedPackages(const fs::path& impor
     }
     return result;
 }
+std::vector<fs::path> installedRoots(const fs::path& importer) {
+    std::vector<fs::path> result;
+    for(auto ancestor=importer.parent_path();!ancestor.empty();) {
+        auto packages=ancestor/"packages";auto map=packages/".xtpkg-imports.json";std::error_code ec;
+        if(fs::exists(map,ec))try {
+            auto json=readMap(map);
+            for(auto it=json->begin();it!=json->end();++it)if(validPackageName(it.key()))try {
+                entry(packages,it.value());auto directory=it.value()["path"].get<std::string>();
+                if(directory.rfind("./",0)==0)directory.erase(0,2);
+                result.push_back(fs::canonical(packages/fs::u8path(directory)));
+            }catch(...){}
+        }catch(...){break;}
+        auto parent=ancestor.parent_path();if(parent==ancestor)break;ancestor=parent;
+    }
+    return result;
+}
+bool isInstalledPath(const fs::path& path,const std::vector<fs::path>& roots) {
+    auto canonical=fs::u8path(canonicalPath(path));
+    for(const auto& root:roots)if(inside(canonical,root))return true;
+    auto name=canonical.generic_u8string();
+#ifdef _WIN32
+    std::transform(name.begin(),name.end(),name.begin(),[](unsigned char c){return char(std::tolower(c));});
+#endif
+    return name.find("/packages/")!=std::string::npos;
+}
 }

@@ -30,7 +30,7 @@ local wrong: number = "bad"
             assert diagnostics['items'],diagnostics
             assert any('number' in item['message'] for item in diagnostics['items']),diagnostics
             hover=client.request('textDocument/hover',{'textDocument':{'uri':path.as_uri()},'position':position(text,'math.add',6)})
-            assert 'number' in json.dumps(hover),hover
+            assert 'number' in json.dumps(hover) and 'Adds two numbers' in json.dumps(hover),hover
             definition=client.request('textDocument/definition',{'textDocument':{'uri':path.as_uri()},'position':position(text,'math.add',6)})
             assert 'scope/math/init.luau' in json.dumps(definition).replace('\\','/'),definition
             completing=text+'math.\n';client.change(path,completing,2)

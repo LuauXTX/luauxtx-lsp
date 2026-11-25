@@ -15,4 +15,6 @@ Resolution resolve(const fs::path& importer, const std::string& specifier, const
 std::unordered_map<std::string,fs::path> installedPackages(const fs::path& importer);
 std::string canonicalPath(const fs::path& path);
 void clearImportMapCache();
+std::vector<fs::path> installedRoots(const fs::path& importer);
+bool isInstalledPath(const fs::path& path,const std::vector<fs::path>& roots);
 }

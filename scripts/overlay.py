@@ -55,6 +55,7 @@ patch("src/WorkspaceFileResolver.cpp", [
         if (uri.scheme == "file" && getModuleName(uri) == name) return &document;
     return nullptr;'''),
     ('if (auto* textDoc = getTextDocument(uri))', 'if (auto* textDoc = getTextDocumentFromModuleName(name))'),
+    ('return configCache[uri] = result;', 'result.aliases.clear(); // LuauXTX has no .luaurc path aliases\n    return configCache[uri] = result;'),
 ])
 patch("src/platform/StringRequireAutoImporter.cpp", [
     ('#include "Platform/StringRequireAutoImporter.hpp"', '#include "Platform/StringRequireAutoImporter.hpp"\n#include "XtxPlatform.hpp"'),
@@ -155,11 +156,11 @@ patch("src/include/LSP/ClientConfiguration.hpp", [
     ('index, fflags, bytecode, format, plugins);', 'index, fflags, bytecode, format, plugins, xtxAnalysisMode);'),
 ])
 patch("src/operations/Rename.cpp", [
-    ('for (const auto& reference : references)\n    {', '''for (const auto& reference : references)
+    ('#include "LSP/Workspace.hpp"', '#include "LSP/Workspace.hpp"\n#include "ModuleResolver.hpp"'),
+    ('for (const auto& reference : references)\n    {', '''const auto protectedRoots = xtx::installedRoots(std::filesystem::u8path(rootUri.fsPath()) / "__editor__.luau");
+    for (const auto& reference : references)
     {
-        auto path = reference.uri.fsPath();
-        std::replace(path.begin(), path.end(), '\\\\', '/');
-        if (path.find("/packages/") != std::string::npos)
+        if (xtx::isInstalledPath(std::filesystem::u8path(reference.uri.fsPath()), protectedRoots))
             throw JsonRpcException(lsp::ErrorCode::RequestFailed,
                 "Rename would edit an installed package. Refactor the package's source project instead.");'''),
 ])

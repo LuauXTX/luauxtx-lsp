@@ -25,6 +25,8 @@ int main(){
         write(root/"packages/scope/pkg/packages/.xtpkg-imports.json",R"({"child":{"path":"./child","entry":"init.luau"}})");
         check(resolve(root/"packages/scope/pkg/src/init.luau","child",natives).path==resolveFile(root/"packages/scope/pkg/packages/child/init.luau"),"Nested package scope");
         check(resolve(root/"packages/scope/pkg/src/init.luau","./../src/init.luau",natives).path==resolveFile(root/"packages/scope/pkg/src/init.luau"),"Canonical alias identity");
+        check(isInstalledPath(root/"packages/scope/pkg/src/init.luau",installedRoots(root/"main.luau")),"Installed sources protected from rename");
+        check(!isInstalledPath(root/"src/main.luau",installedRoots(root/"main.luau")),"Local sources remain editable");
         write(root/"outside/init.luau","return 3");std::error_code linkError;
         fs::create_directory_symlink(root/"outside",root/"packages/escape",linkError);
         if(!linkError){write(root/"packages/.xtpkg-imports.json",R"({"escape":{"path":"./escape","entry":"init.luau"}})");clearImportMapCache();check(!resolve(root/"main.luau","escape",natives).error.empty(),"Canonical symlink escape rejected");}
