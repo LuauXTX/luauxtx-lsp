@@ -1,0 +1,79 @@
+name: Native server and extension
+on:
+  push:
+  pull_request:
+  workflow_dispatch:
+  workflow_call:
+    secrets:
+      DEPENDENCIES_READ_TOKEN:
+        required: false
+permissions:
+  contents: read
+jobs:
+  build:
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - os: windows-latest
+            target: win32-x64
+            exe: .exe
+          - os: ubuntu-latest
+            target: linux-x64
+            exe: ''
+          - os: macos-15-intel
+            target: darwin-x64
+            exe: ''
+          - os: macos-latest
+            target: darwin-arm64
+            exe: ''
+    runs-on: ${{ matrix.os }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+          cache: npm
+          cache-dependency-path: vscode/package-lock.json
+      - run: python scripts/bootstrap.py
+      - run: cmake -S . -B build -DCMAKE_BUILD_TYPE=Release
+      - run: cmake --build build --config Release --target luauxtx-lsp ResolverTests --parallel 3
+      - run: ctest --test-dir build -C Release --output-on-failure
+      - run: python tests/integration.py --server build/bin/luauxtx-lsp${{ matrix.exe }}
+      - run: python tests/features.py --server build/bin/luauxtx-lsp${{ matrix.exe }}
+      - run: python tests/resolution.py --server build/bin/luauxtx-lsp${{ matrix.exe }}
+      - run: python tests/native_types.py --server build/bin/luauxtx-lsp${{ matrix.exe }}
+      - run: npm ci --prefix vscode --ignore-scripts
+      - run: npm run test:unit --prefix vscode
+      - run: python scripts/package.py --server build/bin/luauxtx-lsp${{ matrix.exe }} --target ${{ matrix.target }}
+      - if: runner.os == 'Linux'
+        run: xvfb-run -a npm run test:integration --prefix vscode
+      - if: runner.os != 'Linux'
+        run: npm run test:integration --prefix vscode
+      - if: runner.os == 'Linux'
+        run: xvfb-run -a npm run test:integration --prefix vscode
+        env:
+          XTX_TEST_UNTRUSTED: '1'
+      - if: runner.os != 'Linux'
+        run: npm run test:integration --prefix vscode
+        env:
+          XTX_TEST_UNTRUSTED: '1'
+      - run: python tests/benchmark.py --server build/bin/luauxtx-lsp${{ matrix.exe }} --out dist/benchmark-${{ matrix.target }}.json
+      - uses: actions/upload-artifact@v4
+        with:
+          name: luauxtx-${{ matrix.target }}
+          path: dist/*
+  api-drift:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/checkout@v4
+        with:
+          repository: MINTILER-DEV/LuauXTX
+          ref: f42d4926cbd305fe9bc13c4b538e39d806ae5f66
+          path: runtime
+          token: ${{ secrets.DEPENDENCIES_READ_TOKEN || github.token }}
+      - run: python scripts/definitions.py --runtime runtime

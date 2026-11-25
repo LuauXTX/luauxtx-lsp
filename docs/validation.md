@@ -1,0 +1,84 @@
+# Validation record
+
+Local checks used Windows 11 x64, MSVC 19.51, CMake 4.3.0-rc2, Python,
+Node 24 and an installed VS Code editor. The server is a Release executable
+using the static MSVC runtime. Runtime/API revisions are in dependencies.json;
+the engine and Luau submodule pins are verified by the bootstrap script.
+
+| Check | Local result |
+| --- | --- |
+| CMake Release build and CTest resolver executable | Passed |
+| Real stdio foundation | Diagnostics, package types/completion, documented hover, definition, rename, symbols, tokens, hints passed |
+| Real stdio regressions | References, signatures, protected rename, imports/quick fixes, native imports, map refresh, UTF-16 edits and stale versions passed |
+| Resolution/reliability | Independent roots, native/relative precedence, canonical unsaved imports, missing-package messages and cancellation passed |
+| Protocol malformed/oversized headers | Rejected without crash |
+| Native type declarations | All 28 modules plus process/Promise/task/fs/http globals passed actual typechecking |
+| Extension units | 15 manifest, lockfile, package-boundary and launcher tests passed |
+| Supported VS Code extension-host tests | Activation, startup, diagnostics toggle, native completion, symbols, commands, restart, automatic crash recovery and settings passed |
+| Real tools in isolated VS Code profile | StyLua formatting, Run Current File with spaces and Install Dependencies passed |
+| Restricted Mode in a normal isolated editor | Bundled server works; custom executable ignored; install and formatting blocked |
+| Real XTPKG install/frozen + runtime + LSP | XTGUI options/components/state errors, Pretty/XTest inference and package navigation passed; lock unchanged by analysis |
+| Companion package runtime regressions | XTGUI 35 tests passed; XTest 210 integration checks and 48 Luau self-tests passed |
+| Ecosystem example | Installed demo opened, rendered and closed a real native GPU window successfully |
+
+The package test clones local committed sources, installs them with the native
+runtime and real XTPKG, then checks bare imports and semantic requests. The
+language server does not invoke those tools. XTGUI supplies its own public types
+and XTest annotates its cached return; no package names are hardcoded in the LSP.
+Those companion source changes are local commits and must be distributed with
+the packages to benefit users of older package releases.
+
+## Reproduce
+
+```sh
+ctest --test-dir build -C Release --output-on-failure
+python tests/integration.py --server build/bin/luauxtx-lsp
+python tests/features.py --server build/bin/luauxtx-lsp
+python tests/resolution.py --server build/bin/luauxtx-lsp
+python tests/native_types.py --server build/bin/luauxtx-lsp
+npm run test:unit --prefix vscode
+python scripts/package.py --server build/bin/luauxtx-lsp --stage-only
+npm run test:integration --prefix vscode
+```
+
+Windows server paths end in `.exe`. `XTX_TEST_VSCODE` selects an installed editor.
+Optional `XTX_TEST_STYLUA`, `XTX_TEST_RUNTIME` and `XTX_TEST_XTPKG` select explicit
+tools for editor command tests; package caches/configuration stay temporary.
+Set `XTX_TEST_UNTRUSTED=1` to run Restricted Mode checks in a separate normal
+editor with a test-only driver. Some VS Code extension-test modes force trust,
+so that check deliberately avoids `--extensionTestsPath`. It asserts the actual
+trust state, rather than mocking the VS Code API. Profiles are removed on exit.
+
+## Performance
+
+Measured by tests/benchmark.py; raw samples summarized in
+[benchmark-windows-x64.json](benchmark-windows-x64.json). Workloads are generated
+typed three-line modules plus one importing file, not representative of every
+application or type-level program. Twenty warm samples per operation:
+
+| Module files | First diagnostics | Full background index | Warm completion p95 | Hover while indexing p95 | Working set |
+| --- | --- | --- | --- | --- | --- |
+| 100 | 375 ms | 701 ms | 2.24 ms | 21.26 ms | 11.86 MiB |
+| 1,000 | 177 ms | 3.93 s | 2.24 ms | 26.86 ms | 18.95 MiB |
+| 5,000 | 1.31 s | 31.67 s | 2.07 ms | 28.45 ms | 50.67 MiB |
+
+First file reads dominate the large Windows sample. Indexing yields to queued
+semantic requests after at most sixteen modules or about 20 ms of work; a single
+filesystem read/parser invocation is not preempted. Full indexing finishes in
+the background. References/rename ask the client to retry until it finishes.
+The elapsed budget is cooperative, not a hard wall-clock guarantee.
+
+## Limits of this validation
+
+Linux x64 and macOS x64/arm64 build/editor tests are defined in GitHub Actions;
+they were not run on this Windows machine. Their presence is not a hosted pass.
+The API-drift job may require a read-only token for private runtime sources.
+No GitHub release, Marketplace publication or push was performed.
+
+No long-duration soak, remote filesystem, symlink privilege matrix, device,
+every native operation's runtime execution, or exhaustive semantic/code-action
+coverage is claimed. Existing mature engine features are available, but only
+the checks listed above have local integration evidence. Invalid project Lua
+is diagnosed, not executed. Dynamic user tables and metaprogrammed exports may
+need package-side type annotations. The configured bounded index can produce
+partial whole-workspace results beyond its limits, with a warning at the file cap.

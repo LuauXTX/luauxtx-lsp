@@ -1,0 +1,9 @@
+Robert A. van Engelen, engelen@genivia.com
+match.cpp, August 5, 2019. Distributed under The Code Project Open License.
+https://www.codeproject.com/info/cpol10.aspx
+https://spdx.org/licenses/CPOL-1.02.html
+
+THIS WORK IS PROVIDED "AS IS", "WHERE IS" AND "AS AVAILABLE", WITHOUT ANY
+EXPRESS OR IMPLIED WARRANTIES OR CONDITIONS OR GUARANTEES. YOU, THE USER,
+ASSUME ALL RISK IN ITS USE, INCLUDING COPYRIGHT INFRINGEMENT, PATENT
+INFRINGEMENT, SUITABILITY, ETC.

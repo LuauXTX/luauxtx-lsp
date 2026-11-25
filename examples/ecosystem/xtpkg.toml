@@ -1,0 +1,9 @@
+[package]
+name = "language-tools-demo"
+version = "0.1.0"
+entry = "main.luau"
+
+[dependencies]
+pretty = "0.1.0"
+xtest = "0.1.0"
+xtgui = "0.1.0"

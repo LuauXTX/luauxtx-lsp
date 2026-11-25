@@ -1,0 +1,94 @@
+{
+  "platform": "Windows-11-10.0.26200-SP0",
+  "architecture": "AMD64",
+  "cpu_count": 8,
+  "scenarios": [
+    {
+      "module_files": 100,
+      "cold_first_diagnostics_ms": 374.99,
+      "full_background_index_ms": 701.42,
+      "hover": {
+        "p50_ms": 1.93,
+        "p95_ms": 2.39,
+        "samples": 20
+      },
+      "diagnostics": {
+        "p50_ms": 0.38,
+        "p95_ms": 0.57,
+        "samples": 20
+      },
+      "edit_completion": {
+        "p50_ms": 1.92,
+        "p95_ms": 2.24,
+        "samples": 20
+      },
+      "working_set_mib": 11.86,
+      "index_stats": [
+        "Indexed 101 files (303 lines)\n Time read: 0.264659\n Time parse: 0.002599"
+      ],
+      "hover_while_indexing": {
+        "p50_ms": 15.58,
+        "p95_ms": 21.26,
+        "samples": 5
+      }
+    },
+    {
+      "module_files": 1000,
+      "cold_first_diagnostics_ms": 177.41,
+      "full_background_index_ms": 3925.22,
+      "hover": {
+        "p50_ms": 2.31,
+        "p95_ms": 2.6,
+        "samples": 20
+      },
+      "diagnostics": {
+        "p50_ms": 0.47,
+        "p95_ms": 0.53,
+        "samples": 20
+      },
+      "edit_completion": {
+        "p50_ms": 1.97,
+        "p95_ms": 2.24,
+        "samples": 20
+      },
+      "working_set_mib": 18.95,
+      "index_stats": [
+        "Indexed 1001 files (3003 lines)\n Time read: 3.547146\n Time parse: 0.025699"
+      ],
+      "hover_while_indexing": {
+        "p50_ms": 17.65,
+        "p95_ms": 26.86,
+        "samples": 55
+      }
+    },
+    {
+      "module_files": 5000,
+      "cold_first_diagnostics_ms": 1313.85,
+      "full_background_index_ms": 31670.19,
+      "hover": {
+        "p50_ms": 2.14,
+        "p95_ms": 2.31,
+        "samples": 20
+      },
+      "diagnostics": {
+        "p50_ms": 0.44,
+        "p95_ms": 0.49,
+        "samples": 20
+      },
+      "edit_completion": {
+        "p50_ms": 1.87,
+        "p95_ms": 2.07,
+        "samples": 20
+      },
+      "working_set_mib": 50.67,
+      "index_stats": [
+        "Indexed 5001 files (15003 lines)\n Time read: 29.506170\n Time parse: 0.106669"
+      ],
+      "hover_while_indexing": {
+        "p50_ms": 19.82,
+        "p95_ms": 28.45,
+        "samples": 431
+      }
+    }
+  ]
+}
