@@ -15,6 +15,25 @@
 #endif
 
 namespace xtx {
+std::optional<std::string> resolutionError(const Luau::TypeError& error,Luau::FileResolver* resolver) {
+    auto* files=dynamic_cast<WorkspaceFileResolver*>(resolver);
+    auto* platform=files?dynamic_cast<Platform*>(files->platform):nullptr;
+    return platform?platform->requireError(error):std::nullopt;
+}
+std::optional<std::string> Platform::requireError(const Luau::TypeError& error) {
+    if(!Luau::get_if<Luau::UnknownRequire>(&error.data))return std::nullopt;
+    auto* source=workspaceFolder->frontend.getSourceModule(error.moduleName);if(!source)return std::nullopt;
+    auto ancestry=Luau::findAstAncestryOfPosition(*source,error.location.begin);
+    for(auto* node:ancestry)if(auto* call=node->as<Luau::AstExprCall>()) {
+        auto* function=call->func->as<Luau::AstExprGlobal>();
+        if(!function||function->name!="require"||call->args.size!=1)continue;
+        auto* literal=call->args.data[0]->as<Luau::AstExprConstantString>();if(!literal)continue;
+        const std::string name(literal->value.data,literal->value.size);
+        auto result=resolve(fs::u8path(error.moduleName),name,natives);
+        return "Cannot resolve require '"+name+"': "+(result.error.empty()?"Entrypoint is unreadable or exceeds the 2 MiB source limit":result.error);
+    }
+    return std::nullopt;
+}
 void queueIndex(WorkspaceFolder& folder,std::vector<std::string> names) {
     if(auto* platform=dynamic_cast<Platform*>(folder.platform.get()))platform->queueIndex(std::move(names));
 }

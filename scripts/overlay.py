@@ -104,6 +104,10 @@ patch("src/operations/Diagnostics.cpp", [
     ('Luau::FileUtils::traverseDirectoryRecursive(rootPath,', 'xtx::traverseSources(rootPath,'),
     ('files.push_back(uri);', 'if (files.size() < std::min<size_t>(config.index.maxFiles, 10000)) files.push_back(uri);'),
 ])
+patch("src/LuauExt.cpp", [
+    ('#include "LSP/LuauExt.hpp"', '#include "LSP/LuauExt.hpp"\n#include "XtxPlatform.hpp"'),
+    ('diagnostic.message = message;', 'diagnostic.message = xtx::resolutionError(error, fileResolver).value_or(message);'),
+])
 patch("src/LuauFileUtils.cpp", [('if (length < 0)', 'if (length < 0 || length > 2 * 1024 * 1024)')])
 patch("src/transport/StdioTransport.cpp", [
     ('std::getline(std::cin, output);\n    return true;', '''output.clear(); char character;
