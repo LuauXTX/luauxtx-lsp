@@ -1,0 +1,9 @@
+{
+  "name":"Luau","scopeName":"source.luau","patterns":[{"include":"#comments"},{"include":"#strings"},{"include":"#keywords"},{"include":"#numbers"}],
+  "repository":{
+    "comments":{"patterns":[{"name":"comment.block.luau","begin":"--\\[(=*)\\[","end":"\\]\\1\\]"},{"name":"comment.line.double-dash.luau","match":"--.*$"}]},
+    "strings":{"patterns":[{"name":"string.quoted.double.luau","begin":"\"","end":"\"","patterns":[{"name":"constant.character.escape.luau","match":"\\\\."}]},{"name":"string.quoted.single.luau","begin":"'","end":"'","patterns":[{"name":"constant.character.escape.luau","match":"\\\\."}]},{"name":"string.quoted.other.luau","begin":"`","end":"`","patterns":[{"name":"constant.character.escape.luau","match":"\\\\."}]},{"name":"string.quoted.other.multiline.luau","begin":"\\[(=*)\\[","end":"\\]\\1\\]"}]},
+    "keywords":{"patterns":[{"name":"keyword.control.luau","match":"\\b(and|break|continue|do|else|elseif|end|for|function|if|in|local|not|or|repeat|return|then|until|while)\\b"},{"name":"storage.type.luau","match":"\\b(export|type|typeof)\\b"},{"name":"constant.language.luau","match":"\\b(true|false|nil)\\b"}]},
+    "numbers":{"name":"constant.numeric.luau","match":"\\b(0[xX][0-9a-fA-F_]+|0[bB][01_]+|[0-9][0-9_]*(?:\\.[0-9_]*)?(?:[eE][+-]?[0-9_]+)?)\\b"}
+  }
+}

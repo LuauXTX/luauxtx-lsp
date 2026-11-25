@@ -1,0 +1,12 @@
+{
+  "Local function":{"prefix":"fn","body":["local function ${1:name}(${2})","\t$0","end"]},
+  "Typed function":{"prefix":"tfn","body":["local function ${1:name}(${2:value}: ${3:number}): ${4:number}","\treturn ${0:value}","end"]},
+  "Module":{"prefix":"module","body":["local ${1:Module} = {}","","function ${1:Module}.new($2)","\t$0","end","","return ${1:Module}"]},
+  "Exported type":{"prefix":"etype","body":["export type ${1:Name} = {","\t${2:value}: ${3:string},","}","$0"]},
+  "Array loop":{"prefix":"fori","body":["for ${1:index}, ${2:value} in ipairs(${3:values}) do","\t$0","end"]},
+  "Condition":{"prefix":"if","body":["if ${1:condition} then","\t$0","end"]},
+  "Protected call":{"prefix":"pcall","body":["local ${1:ok}, ${2:result} = pcall(function()","\t$0","end)"]},
+  "XTGUI import":{"prefix":"xtgui","body":["local gui = require(\"xtgui\")","$0"]},
+  "XTest case":{"prefix":"xtest","body":["test(\"${1:description}\", function()","\texpect(${2:value}):toBe(${3:expected})","\t$0","end)"]},
+  "XTest suite":{"prefix":"xtsuite","body":["local t = require(\"xtest\")","t.describe(\"${1:suite}\", function()","\tt.test(\"${2:case}\", function()","\t\tt.expect(${3:value}):toBe(${4:expected})","\tend)","end)","$0"]}
+}
