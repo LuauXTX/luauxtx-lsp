@@ -34,6 +34,12 @@ export async function run() {
     assert.ok((await vscode.commands.getCommands()).includes('luauxtx.add'));
     await vscode.commands.executeCommand('luauxtx.restartServer');
     await until(async()=>api.client?.isRunning()?true:undefined,'explicit restart');
+    const stopped=api.client.serverProcess;assert.ok(stopped?.pid);stopped.kill();
+    await until(async()=>api.client?.isRunning()&&api.client.serverProcess?.pid!==stopped.pid?true:undefined,'automatic crash recovery');
+    await vscode.workspace.getConfiguration('luauxtx',file).update('analysis.diagnostics',false,vscode.ConfigurationTarget.Workspace);
+    await until(async()=>vscode.languages.getDiagnostics(file).length===0?true:undefined,'disable diagnostics');
+    await vscode.workspace.getConfiguration('luauxtx',file).update('analysis.diagnostics',true,vscode.ConfigurationTarget.Workspace);
+    await until(async()=>vscode.languages.getDiagnostics(file).some(item=>item.message.includes('number'))?true:undefined,'restore diagnostics');
     await vscode.workspace.getConfiguration('luauxtx',file).update('inlayHints.enabled',false,vscode.ConfigurationTarget.Workspace);
     assert.equal(vscode.workspace.getConfiguration('luauxtx',file).get('inlayHints.enabled'),false);
     const manifest=await vscode.workspace.openTextDocument(vscode.Uri.joinPath(root,'xtpkg.toml'));assert.equal(manifest.languageId,'xtpkg');
@@ -53,6 +59,11 @@ export async function run() {
         await vscode.workspace.getConfiguration('luauxtx',script).update('runtime.path',process.env.XTX_TEST_RUNTIME,vscode.ConfigurationTarget.Workspace);
         await vscode.commands.executeCommand('luauxtx.runFile');
         await until(async()=>{try{return Buffer.from(await vscode.workspace.fs.readFile(marker)).toString()==='forwarded'?true:undefined;}catch{return undefined;}},'Run Current File process task with spaces');
+        if(process.env.XTX_TEST_XTPKG) {
+            await vscode.workspace.getConfiguration('luauxtx',script).update('xtpkg.path',process.env.XTX_TEST_XTPKG,vscode.ConfigurationTarget.Workspace);
+            await vscode.commands.executeCommand('luauxtx.install',file);
+            await until(async()=>{try{return Buffer.from(await vscode.workspace.fs.readFile(vscode.Uri.joinPath(root,'xtpkg.lock'))).toString().includes('lock_version = 2')?true:undefined;}catch{return undefined;}},'Install Dependencies process task');
+        }
     }
     console.log('VS Code integration passed: activation, native startup, diagnostics, completion, symbols, commands, restart, settings and manifest language');
 }

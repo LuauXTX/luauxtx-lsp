@@ -51,7 +51,7 @@ export class Server {
         });
         this.client=client;
         this.subscriptions.push(client.onDidChangeState(event=>{
-            this.status.text=event.newState===State.Running?'LuauXTX: Ready':event.newState===State.Starting?'LuauXTX: Starting':'LuauXTX: Stopped';
+            this.status.text=event.newState===State.Running?'LuauXTX: Ready':event.newState===State.Starting?'LuauXTX: Starting':this.restarts.length>3?'LuauXTX: Error':'LuauXTX: Stopped';
         }));
         try {
             await client.start();

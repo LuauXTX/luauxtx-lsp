@@ -29,7 +29,7 @@ async function main() {
         fs.mkdirSync(path.join(profile,'data/User'),{recursive:true});
         fs.writeFileSync(path.join(profile,'data/User/settings.json'),JSON.stringify({'security.workspace.trust.startupPrompt':'never','security.workspace.trust.enabled':true,'extensions.autoCheckUpdates':false,'extensions.autoUpdate':false}));
         if(untrusted){fs.mkdirSync(path.join(workspace,'.vscode'));fs.writeFileSync(path.join(workspace,'.vscode/settings.json'),JSON.stringify({'luauxtx.lsp.path':path.join(profile,'untrusted-missing-executable')}));}
-        const env={...process.env};delete env.ELECTRON_RUN_AS_NODE;
+        const env:NodeJS.ProcessEnv={...process.env,XTPKG_CACHE_DIR:path.join(profile,'cache'),XTPKG_CONFIG_HOME:path.join(profile,'config'),XTPKG_GLOBAL_DIR:path.join(profile,'global')};delete env.ELECTRON_RUN_AS_NODE;
         delete process.env.ELECTRON_RUN_AS_NODE;
         if(untrusted){await restrictedEditor(profile,workspace,env);return;}
         await runTests({extensionDevelopmentPath:path.resolve(__dirname,'../..'),extensionTestsPath:path.resolve(__dirname,'suite/index'),
