@@ -155,6 +155,10 @@ void Platform::handleCompletion(const TextDocument& document,const Luau::SourceM
     auto* function=call->func->as<Luau::AstExprGlobal>();if(!function||function->name!="require")return;
     std::string prefix(literal->value.data,literal->value.size);
     auto begin=literal->location.begin;begin.column+=1;auto end=literal->location.end;if(end.column>0)end.column-=1;
+    if(position.line==begin.line&&position.column>=begin.column)prefix.resize(std::min<size_t>(prefix.size(),position.column-begin.column));
+#ifdef _WIN32
+    std::replace(prefix.begin(),prefix.end(),'\\','/');
+#endif
     std::vector<std::string> names;
     if(prefix.rfind("./",0)==0||prefix.rfind("../",0)==0||fs::u8path(prefix).is_absolute()) {
         const auto slash=prefix.find_last_of('/');auto typedDirectory=prefix.substr(0,slash+1);
@@ -187,9 +191,14 @@ std::optional<Luau::LanguageServer::AutoImports::RequirePathComputer> Platform::
     const Luau::ModuleName& importing,ImportRequireStyle style) {
     std::unordered_map<std::string,std::string> packages;
     for(const auto& [name,path]:installedPackages(fs::u8path(importing)))packages[canonicalPath(path)]=name;
-    return [this,style,packages=std::move(packages)](const Luau::ModuleName& from,const Luau::ModuleName& target)->std::optional<std::pair<std::string,const char*>>{
+    std::vector<std::string> packageFolders;for(const auto& root:installedRoots(fs::u8path(importing)))packageFolders.push_back(root.generic_u8string()+"/");
+    return [this,style,packages=std::move(packages),packageFolders=std::move(packageFolders)](const Luau::ModuleName& from,const Luau::ModuleName& target)->std::optional<std::pair<std::string,const char*>>{
         if(auto native=nativePaths.find(target);native!=nativePaths.end())return std::pair<std::string,const char*>{native->second,"01"};
         if(auto package=packages.find(target);package!=packages.end())return std::pair<std::string,const char*>{package->second,"01"};
+        // Dependencies expose their declared entrypoint. Do not suggest internals,
+        // wrappers or obsolete entrypoints as relative imports after an update.
+        if(target.find("/packages/")!=std::string::npos)return std::nullopt;
+        for(const auto& folder:packageFolders)if(target.rfind(folder,0)==0)return std::nullopt;
         auto aliases=fileResolver->getConfig(from,workspaceFolder->limits).aliases;
         return Luau::LanguageServer::AutoImports::computeRequirePath(fileResolver->getUri(from),fileResolver->getUri(target),aliases,style);
     };
