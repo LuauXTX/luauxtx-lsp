@@ -7,12 +7,18 @@ namespace xtx {
 fs::path definitionsDirectory();
 std::string readAsset(const std::string& name);
 void traverseSources(const std::string&, const std::function<void(const std::string&)>&);
-std::optional<std::string> packageVariableName(const std::string& from, const std::string& target);
-bool alreadyImported(const Luau::LanguageServer::AutoImports::StringRequireAutoImporterContext&, const std::string& target);
+std::unordered_set<std::string> importedModules(const Luau::LanguageServer::AutoImports::StringRequireAutoImporterContext&);
+void queueIndex(WorkspaceFolder&,std::vector<std::string>);
 class Platform final : public LSPPlatform {
     std::vector<std::string> natives;
+    std::unordered_map<std::string,std::string> nativePaths;
+    std::vector<std::string> pendingIndex;
+    size_t indexCursor=0;
 public:
     Platform(WorkspaceFileResolver* resolver, WorkspaceFolder* folder);
+    void queueIndex(std::vector<std::string> names);
+    bool indexStep();
+    bool isIndexing() const {return indexCursor<pendingIndex.size();}
     void setupWithConfiguration(const ClientConfiguration& config) override;
     std::optional<Luau::ModuleInfo> resolveStringRequire(const Luau::ModuleInfo* context,
         const std::string& specifier,const Luau::TypeCheckLimits& limits) override;

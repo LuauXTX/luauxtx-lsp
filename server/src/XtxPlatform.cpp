@@ -15,6 +15,32 @@
 #endif
 
 namespace xtx {
+void queueIndex(WorkspaceFolder& folder,std::vector<std::string> names) {
+    if(auto* platform=dynamic_cast<Platform*>(folder.platform.get()))platform->queueIndex(std::move(names));
+}
+void Platform::queueIndex(std::vector<std::string> names) {
+    pendingIndex=std::move(names);indexCursor=0;
+    if(pendingIndex.empty())workspaceFolder->client->sendWorkDoneProgressEnd("luau/indexFiles","No source files to index");
+}
+bool Platform::indexStep() {
+    if(!isIndexing())return false;
+    // This runs exclusively on the semantic message thread while its request
+    // queue is empty. No concurrent access to Luau's frontend is introduced.
+    std::vector<std::string> batch;
+    const auto deadline=std::chrono::steady_clock::now()+std::chrono::milliseconds(20);
+    for(size_t count=0;isIndexing()&&count<16;++count) {
+        batch={pendingIndex[indexCursor++]};workspaceFolder->frontend.parseModules(batch);
+        if(std::chrono::steady_clock::now()>=deadline)break;
+    }
+    if(!isIndexing()) {
+        auto& stats=workspaceFolder->frontend.stats;
+        workspaceFolder->client->sendLogMessage(lsp::MessageType::Info,"Indexed "+std::to_string(stats.files)+" files ("+std::to_string(stats.lines)+
+            " lines)\n Time read: "+std::to_string(stats.timeRead)+"\n Time parse: "+std::to_string(stats.timeParse));
+        workspaceFolder->client->sendWorkDoneProgressEnd("luau/indexFiles","Indexed "+std::to_string(pendingIndex.size())+" files");
+        pendingIndex.clear();indexCursor=0;
+    }
+    return true;
+}
 void traverseSources(const std::string& directory, const std::function<void(const std::string&)>& visit) {
     const auto deadline=std::chrono::steady_clock::now()+std::chrono::seconds(3);
     std::error_code ec;size_t count=0,bytes=0;
@@ -32,14 +58,8 @@ void traverseSources(const std::string& directory, const std::function<void(cons
         bytes+=static_cast<size_t>(size);visit(i->path().generic_u8string());
     }
 }
-std::optional<std::string> packageVariableName(const std::string& from,const std::string& target) {
-    for(const auto& [name,path]:installedPackages(fs::u8path(from)))if(canonicalPath(path)==target) {
-        auto shortName=name.substr(name.find_last_of('/')==std::string::npos?0:name.find_last_of('/')+1);
-        return Luau::LanguageServer::AutoImports::makeValidVariableName(shortName);
-    }
-    return std::nullopt;
-}
-bool alreadyImported(const Luau::LanguageServer::AutoImports::StringRequireAutoImporterContext& ctx,const std::string& target) {
+std::unordered_set<std::string> importedModules(const Luau::LanguageServer::AutoImports::StringRequireAutoImporterContext& ctx) {
+    std::unordered_set<std::string> result;
     for(const auto& group:ctx.importsVisitor->requiresMap)for(const auto& [_,statement]:group) {
         for(auto* value:statement->values)if(auto* call=value->as<Luau::AstExprCall>()) {
             if(call->args.size!=1)continue;
@@ -47,10 +67,10 @@ bool alreadyImported(const Luau::LanguageServer::AutoImports::StringRequireAutoI
             const Luau::ModuleInfo context{ctx.from};
             const auto info=ctx.workspaceFolder->platform->resolveStringRequire(&context,
                 std::string(literal->value.data,literal->value.size),ctx.workspaceFolder->limits);
-            if(info&&info->name==target)return true;
+            if(info)result.insert(info->name);
         }
     }
-    return false;
+    return result;
 }
 fs::path definitionsDirectory() {
     static fs::path location=[] {
@@ -78,6 +98,7 @@ Platform::Platform(WorkspaceFileResolver* resolver,WorkspaceFolder* folder):LSPP
         if(ec)break;
         if(i->is_regular_file()&&i->path().extension()==".luau") {
             auto relative=fs::relative(i->path(),root);relative.replace_extension();natives.push_back(relative.generic_u8string());
+            nativePaths[canonicalPath(i->path())]="@luauxtx/"+relative.generic_u8string();
         }
     }
     std::sort(natives.begin(),natives.end());
@@ -138,13 +159,18 @@ Luau::LanguageServer::AutoImports::ModuleVisitor Platform::getAutoImportsModuleV
     return [this,from](const auto& visit){
         std::unordered_set<std::string> seen;
         for(const auto& [name,_]:workspaceFolder->frontend.sourceNodes)if(seen.insert(name).second)visit(name);
+        for(const auto& name:pendingIndex)if(seen.insert(name).second)visit(name);
+        for(const auto& [name,_]:nativePaths)if(seen.insert(name).second)visit(name);
         for(const auto& [_,path]:installedPackages(fs::u8path(from))){auto name=canonicalPath(path);if(seen.insert(name).second)visit(name);}
     };
 }
 std::optional<Luau::LanguageServer::AutoImports::RequirePathComputer> Platform::getAutoImportsRequirePathComputer(
-    const Luau::ModuleName&,ImportRequireStyle style) {
-    return [this,style](const Luau::ModuleName& from,const Luau::ModuleName& target)->std::optional<std::pair<std::string,const char*>>{
-        for(const auto& [name,path]:installedPackages(fs::u8path(from)))if(canonicalPath(path)==canonicalPath(fs::u8path(target)))return std::pair<std::string,const char*>{name,"01"};
+    const Luau::ModuleName& importing,ImportRequireStyle style) {
+    std::unordered_map<std::string,std::string> packages;
+    for(const auto& [name,path]:installedPackages(fs::u8path(importing)))packages[canonicalPath(path)]=name;
+    return [this,style,packages=std::move(packages)](const Luau::ModuleName& from,const Luau::ModuleName& target)->std::optional<std::pair<std::string,const char*>>{
+        if(auto native=nativePaths.find(target);native!=nativePaths.end())return std::pair<std::string,const char*>{native->second,"01"};
+        if(auto package=packages.find(target);package!=packages.end())return std::pair<std::string,const char*>{package->second,"01"};
         auto aliases=fileResolver->getConfig(from,workspaceFolder->limits).aliases;
         return Luau::LanguageServer::AutoImports::computeRequirePath(fileResolver->getUri(from),fileResolver->getUri(target),aliases,style);
     };

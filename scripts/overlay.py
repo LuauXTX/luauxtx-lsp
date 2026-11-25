@@ -35,6 +35,14 @@ patch("src/Workspace.cpp", [
      'auto& textDocument = fileResolver.managedFiles.at(uri);\n    if (params.textDocument.version <= textDocument.version()) return;'),
     ('Luau::FileUtils::traverseDirectoryRecursive(directory,', 'xtx::traverseSources(directory,'),
     ('moduleNames.size() >= config.index.maxFiles', 'moduleNames.size() >= std::min<size_t>(config.index.maxFiles, 10000)'),
+    ('''    frontend.parseModules(moduleNames);
+
+    client->sendLogMessage(lsp::MessageType::Info,
+        "Indexed " + std::to_string(frontend.stats.files) + " files (" + std::to_string(frontend.stats.lines) +
+            " lines)\\n Time read: " + std::to_string(frontend.stats.timeRead) + "\\n Time parse: " + std::to_string(frontend.stats.timeParse));
+
+    client->sendWorkDoneProgressEnd(kIndexProgressToken, "Indexed " + std::to_string(moduleNames.size()) + " files");''',
+     '    xtx::queueIndex(*this, std::move(moduleNames));'),
 ])
 patch("src/WorkspaceFileResolver.cpp", [
     ('#include <optional>', '#include <optional>\n#include "ModuleResolver.hpp"'),
@@ -50,16 +58,51 @@ patch("src/WorkspaceFileResolver.cpp", [
 ])
 patch("src/platform/StringRequireAutoImporter.cpp", [
     ('#include "Platform/StringRequireAutoImporter.hpp"', '#include "Platform/StringRequireAutoImporter.hpp"\n#include "XtxPlatform.hpp"'),
+    ('auto processModule = [&](const Luau::ModuleName& moduleName)',
+     'auto imported = xtx::importedModules(ctx);\n    auto processModule = [&](const Luau::ModuleName& moduleName)'),
     ('auto name = requireNameFromModuleName(moduleName);',
-     'auto name = xtx::packageVariableName(ctx.from, moduleName).value_or(requireNameFromModuleName(moduleName));\n        if (xtx::alreadyImported(ctx, moduleName)) return;'),
+     '''auto computedPath = ctx.requirePathComputer ? (*ctx.requirePathComputer)(ctx.from, moduleName) : std::nullopt;
+        auto name = computedPath && xtx::validPackageName(computedPath->first)
+            ? makeValidVariableName(std::filesystem::u8path(computedPath->first).filename().u8string()) : requireNameFromModuleName(moduleName);
+        if (imported.count(moduleName)) return;'''),
+    ('auto computed = (*ctx.requirePathComputer)(ctx.from, moduleName);', 'auto computed = computedPath;'),
     ('if (isInitLuauFile(from))', 'if (false) // LuauXTX resolves init files from their own directory'),
 ])
 patch("src/LanguageServer.cpp", [
+    ('#include "LSP/LanguageServer.hpp"', '#include "LSP/LanguageServer.hpp"\n#include "XtxPlatform.hpp"'),
+    ('Response response;\n\n    if (method', '''if (method == "textDocument/rename" || method == "textDocument/references" || method == "textDocument/prepareRename") {
+        ASSERT_PARAMS(baseParams, "navigation")
+        auto folder = findWorkspace(baseParams->at("textDocument").at("uri").get<Uri>());
+        if (auto* platform = dynamic_cast<xtx::Platform*>(folder->platform.get()); platform && platform->isIndexing())
+            throw JsonRpcException(lsp::ErrorCode::ServerCancelled, "Workspace indexing is in progress; retry navigation when indexing finishes");
+    }
+    Response response;
+
+    if (method'''),
+    ('''    messagesCv.wait(guard,
+        [this]
+        {
+            return !messages.empty() || shutdownRequested;
+        });''', '''    while (messages.empty() && !shutdownRequested) {
+        guard.unlock();
+        bool worked = false;
+        for (const auto& folder : workspaceFolders)
+            if (auto* platform = dynamic_cast<xtx::Platform*>(folder->platform.get()); platform && platform->indexStep()) {
+                worked = true; break;
+            }
+        guard.lock();
+        if (!worked) messagesCv.wait(guard, [this] { return !messages.empty() || shutdownRequested; });
+    }'''),
     ('watchers.push_back(lsp::FileSystemWatcher{"**/.luaurc"});', '''watchers.push_back(lsp::FileSystemWatcher{"**/.luaurc"});
         watchers.push_back(lsp::FileSystemWatcher{"**/packages/.xtpkg-imports.json"});
         watchers.push_back(lsp::FileSystemWatcher{"**/xtpkg.toml"});
         watchers.push_back(lsp::FileSystemWatcher{"**/xtpkg.lock"});'''),
     ('if (client->readRawMessage(jsonString))', 'if (!client->readRawMessage(jsonString)) std::exit(1);\n        else'),
+])
+patch("src/operations/Diagnostics.cpp", [
+    ('#include "LSP/Workspace.hpp"', '#include "LSP/Workspace.hpp"\n#include "XtxPlatform.hpp"'),
+    ('Luau::FileUtils::traverseDirectoryRecursive(rootPath,', 'xtx::traverseSources(rootPath,'),
+    ('files.push_back(uri);', 'if (files.size() < std::min<size_t>(config.index.maxFiles, 10000)) files.push_back(uri);'),
 ])
 patch("src/LuauFileUtils.cpp", [('if (length < 0)', 'if (length < 0 || length > 2 * 1024 * 1024)')])
 patch("src/transport/StdioTransport.cpp", [

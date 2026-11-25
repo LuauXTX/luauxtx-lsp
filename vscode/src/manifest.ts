@@ -29,7 +29,7 @@ function scalar(value:string):string|number|boolean {
     throw new Error('Use a single-line quoted string, boolean or integer. XTPKG does not accept arrays/inline tables here.');
 }
 export function parseManifest(text:string):Manifest {
-    const result:Manifest={sections:{},declarations:[],issues:[]};let section:string|undefined;const seen=new Set<string>();
+    const result:Manifest={sections:Object.create(null),declarations:[],issues:[]};let section:string|undefined;const seen=new Set<string>();
     if(Buffer.byteLength(text)>1024*1024){result.issues.push({line:0,start:0,end:1,message:'xtpkg.toml exceeds 1 MiB'});return result;}
     for(const [number,raw] of text.split(/\r?\n/).entries()) {
         const line=uncomment(raw).trim();if(!line)continue;
@@ -37,7 +37,7 @@ export function parseManifest(text:string):Manifest {
         if(line.startsWith('[')) {
             const header=/^\[([\w_.-]+)\]$/.exec(line);if(!header){issue('Unsupported or malformed TOML table header');section=undefined;continue;}
             section=header[1];if(seen.has(section))issue(`Duplicate TOML table: ${section}`);seen.add(section);
-            if(supported.has(section))result.sections[section]??={};continue;
+            if(supported.has(section))result.sections[section]??=Object.create(null);continue;
         }
         if(!section){issue('Manifest values must be inside a table');continue;}
         if(!supported.has(section))continue;

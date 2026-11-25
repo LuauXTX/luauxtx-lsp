@@ -21,6 +21,13 @@ int main(){
         check(!resolve(file,"scope/pkg",natives).error.empty(),"Invalid nearest map must block ancestor fallback");
         check(!validPackageName("CON")&&!validPackageName("a/../b")&&!validPackageName("Upper"),"Package name validation");
         check(!safeMapPath("../escape")&&!safeMapPath("C:/escape")&&!safeMapPath("foo\\bar")&&!safeMapPath("con.luau"),"Map path validation");
+        write(root/"packages/scope/pkg/packages/child/init.luau","return 2");
+        write(root/"packages/scope/pkg/packages/.xtpkg-imports.json",R"({"child":{"path":"./child","entry":"init.luau"}})");
+        check(resolve(root/"packages/scope/pkg/src/init.luau","child",natives).path==resolveFile(root/"packages/scope/pkg/packages/child/init.luau"),"Nested package scope");
+        check(resolve(root/"packages/scope/pkg/src/init.luau","./../src/init.luau",natives).path==resolveFile(root/"packages/scope/pkg/src/init.luau"),"Canonical alias identity");
+        write(root/"outside/init.luau","return 3");std::error_code linkError;
+        fs::create_directory_symlink(root/"outside",root/"packages/escape",linkError);
+        if(!linkError){write(root/"packages/.xtpkg-imports.json",R"({"escape":{"path":"./escape","entry":"init.luau"}})");clearImportMapCache();check(!resolve(root/"main.luau","escape",natives).error.empty(),"Canonical symlink escape rejected");}
         fs::remove_all(root);std::cout<<"Resolver tests passed\n";
     }catch(const std::exception& error){fs::remove_all(root);std::cerr<<error.what()<<'\n';return 1;}
 }

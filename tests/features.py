@@ -1,5 +1,5 @@
 """Regression tests over the actual stdio server, filesystem and Luau AST."""
-import argparse,json,tempfile,sys,subprocess
+import argparse,json,tempfile,sys,subprocess,time
 from pathlib import Path
 sys.dont_write_bytecode=True
 from lsp_client import Client,position
@@ -20,7 +20,13 @@ def main():
                 version+=1
                 if version==1:c.open(main,text)
                 else:c.change(main,text,version)
-            def request(method,text,needle,offset=0,**kwargs):return c.request('textDocument/'+method,{'textDocument':{'uri':main.as_uri()},'position':position(text,needle,offset),**kwargs})
+            def request(method,text,needle,offset=0,**kwargs):
+                deadline=time.monotonic()+10
+                while True:
+                    try:return c.request('textDocument/'+method,{'textDocument':{'uri':main.as_uri()},'position':position(text,needle,offset),**kwargs})
+                    except RuntimeError as error:
+                        if 'indexing is in progress' not in str(error) or time.monotonic()>deadline:raise
+                        time.sleep(.01)
             text='--!strict\nlocal widget=require("scope/widget")\nlocal total=widget.add(1,2)\nprint(total)\n';change(text)
             refs=request('references',text,'total',2,context={'includeDeclaration':True});assert len(refs)==2,refs
             signature=request('signatureHelp',text,'add(1,',6);assert signature['signatures'] and 'number' in json.dumps(signature),signature
