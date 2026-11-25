@@ -7,13 +7,13 @@ import threading
 import time
 
 class Client:
-    def __init__(self, executable, root, settings=None):
+    def __init__(self, executable, root, settings=None, additional_roots=()):
         self.process=subprocess.Popen([str(executable),'lsp'],stdin=subprocess.PIPE,stdout=subprocess.PIPE,stderr=subprocess.PIPE)
         self.pending={};self.events=[];self.messages=queue.Queue();self.next_id=0;self.settings=settings or {}
         self.errors=[]
         threading.Thread(target=self._read,daemon=True).start()
         threading.Thread(target=lambda:self.errors.extend(iter(self.process.stderr.readline,b'')),daemon=True).start()
-        self.initialize=self.request('initialize',{'processId':None,'rootUri':root.as_uri(),'workspaceFolders':[{'uri':root.as_uri(),'name':'integration'}],
+        self.initialize=self.request('initialize',{'processId':None,'rootUri':root.as_uri(),'workspaceFolders':[{'uri':folder.as_uri(),'name':folder.name} for folder in [root,*additional_roots]],
             'capabilities':{'workspace':{'configuration':True},'textDocument':{'completion':{'completionItem':{'snippetSupport':True}},'diagnostic':{}}}})
         self.notify('initialized',{})
     def _read(self):
