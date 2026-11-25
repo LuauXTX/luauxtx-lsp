@@ -1,7 +1,7 @@
 import * as vscode from 'vscode';
 import * as fs from 'node:fs';
 import * as path from 'node:path';
-import { LanguageClient, CloseAction, ErrorAction, State, Trace } from 'vscode-languageclient/node';
+import { LanguageClient, CloseAction, ErrorAction, State, Trace, vsdiag } from 'vscode-languageclient/node';
 import {analysisSettings,config} from './configuration';
 
 export class Server {
@@ -31,7 +31,11 @@ export class Server {
             documentSelector:[{language:'luau',scheme:'file'},{language:'lua',scheme:'file'},{language:'luau',scheme:'untitled'}],
             outputChannel:this.output,traceOutputChannel:this.output,
             synchronize:{configurationSection:'luauxtx',fileEvents:watches},
-            middleware:{workspace:{configuration:async(params,_token,next)=>{
+            middleware:{provideDiagnostics:(document,previous,token,next)=>{
+                const uri=document instanceof vscode.Uri?document:document.uri;
+                if(!config(uri).get<boolean>('analysis.diagnostics',true))return {kind:vsdiag.DocumentDiagnosticReportKind.full,items:[]};
+                return next(document,previous,token);
+            },workspace:{configuration:async(params,_token,next)=>{
                 return Promise.all(params.items.map(async item=>{
                     if(item.section==='luau-lsp'||item.section==='')return analysisSettings(item.scopeUri?vscode.Uri.parse(item.scopeUri):undefined);
                     const values=await next({items:[item]},_token);return Array.isArray(values)?values[0]:undefined;

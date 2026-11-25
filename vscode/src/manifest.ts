@@ -10,7 +10,7 @@ export function validName(value:string):boolean {
 }
 function isReserved(value:string){return /^(con|prn|aux|nul|com\d|lpt\d)$/i.test(value.split('.')[0]);}
 export function safeRelative(value:string):boolean {
-    return value.length>0&&value.length<=1024&&value.split('/').every(part=>part!==''&&part!=='.'&&part!=='..'&&!/[ .]$/.test(part)&&/^[A-Za-z0-9_.+@ ()-]+$/.test(part)&&!isReserved(part));
+    return value.length>0&&value.length<=240&&value.split('/').every(part=>part!==''&&part!=='.'&&part!=='..'&&!/[ .]$/.test(part)&&/^[A-Za-z0-9_.+@ ()-]+$/.test(part)&&!isReserved(part));
 }
 function uncomment(line:string):string {
     let quote='',escaped=false;
@@ -74,7 +74,7 @@ export function validSpec(value:string):boolean {
     return validRange(value);
 }
 function validRepository(value:string):boolean {
-    try {const url=new URL(value);return url.protocol==='https:'&&!url.username&&!url.password&&!url.search&&!url.hash&&url.hostname!==''&&!/\s/.test(value);}catch{return false;}
+    return value.length<=2048&&!/[\s\x00-\x1f@?#\\]/.test(value)&&/^https:\/\/[\w.-]+\/[\w._~/-]+$/.test(value);
 }
 export function validateManifest(parsed:Manifest):Issue[] {
     const issues=[...parsed.issues];const packageSection=parsed.sections.package;
