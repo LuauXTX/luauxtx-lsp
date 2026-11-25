@@ -1,0 +1,55 @@
+import * as fs from 'node:fs';
+import * as path from 'node:path';
+import {validName} from './manifest';
+export interface Package {name:string;entry:string;root:string;version?:string}
+export function readBounded(filename:string,limit=2*1024*1024):string {
+    const stat=fs.statSync(filename);if(!stat.isFile()||stat.size>limit)throw new Error('File is not regular or exceeds size limit');
+    const descriptor=fs.openSync(filename,'r');
+    try {const buffer=Buffer.alloc(limit+1);const size=fs.readSync(descriptor,buffer,0,buffer.length,0);if(size>limit)throw new Error('File exceeds size limit');return buffer.subarray(0,size).toString('utf8');}finally{fs.closeSync(descriptor);}
+}
+function mapPath(value:unknown):value is string {
+    return typeof value==='string'&&value.length>0&&value.length<=1024&&value.split('/').every(part=>part!==''&&part!=='.'&&part!=='..'&&!/[ .]$/.test(part)&&/^[A-Za-z0-9_.+@ ()-]+$/.test(part)&&!/^(con|prn|aux|nul|com\d|lpt\d)$/i.test(part.split('.')[0]));
+}
+function within(filename:string,parent:string):boolean {
+    const relative=path.relative(parent,filename);return relative!==''&&!relative.startsWith('..'+path.sep)&&relative!=='..'&&!path.isAbsolute(relative);
+}
+export function packagesFrom(directory:string):Package[] {
+    const result:Package[]=[];const seen=new Set<string>();
+    for(let current=path.resolve(directory),depth=0;depth<128;depth++) {
+        const map=path.join(current,'packages/.xtpkg-imports.json');
+        if(fs.existsSync(map)) {
+            let records:Record<string,unknown>;
+            try {const parsed:unknown=JSON.parse(readBounded(map));if(!parsed||typeof parsed!=='object'||Array.isArray(parsed))break;records=parsed as Record<string,unknown>;}catch{break;}
+            for(const [name,raw]of Object.entries(records)) {
+                if(seen.has(name))continue;seen.add(name);
+                try {
+                    if(!validName(name)||!raw||typeof raw!=='object')continue;
+                    const record=raw as Record<string,unknown>;const relative=typeof record.path==='string'?record.path.replace(/^\.\//,''):record.path;
+                    if(!mapPath(relative)||!mapPath(record.entry)||!record.entry.match(/\.luau?$/))continue;
+                    const packages=fs.realpathSync(path.join(current,'packages'));const root=fs.realpathSync(path.join(packages,relative));
+                    const entry=fs.realpathSync(path.join(root,record.entry));
+                    if(!within(root,packages)||!within(entry,root)||!fs.statSync(root).isDirectory()||!fs.statSync(entry).isFile())continue;
+                    result.push({name,entry,root,version:typeof record.version==='string'?record.version:undefined});
+                }catch{/* Bad nearest records block ancestor fallback for the same name. */}
+            }
+        }
+        const parent=path.dirname(current);if(parent===current)break;current=parent;
+    }
+    return result;
+}
+export function owningProject(filename:string,boundary?:string):string {
+    for(let current=path.dirname(filename),depth=0;depth<128;depth++) {
+        if(fs.existsSync(path.join(current,'xtpkg.toml')))return current;
+        if(current===boundary)break;const parent=path.dirname(current);if(parent===current)break;current=parent;
+    }
+    return boundary??path.dirname(filename);
+}
+export function cachedPackageNames(directory:string):string[] {
+    const names=new Set(packagesFrom(directory).map(p=>p.name));
+    const registry=process.env.XTPKG_REGISTRY;
+    if(registry&&!registry.includes('://'))try {
+        const index=JSON.parse(readBounded(path.join(registry,'index.json')));
+        for(const name of Object.keys(index.packages??{}).slice(0,10000))if(validName(name))names.add(name);
+    }catch{/* No local registry index. Network access is never attempted. */}
+    return [...names].sort();
+}

@@ -1,0 +1,64 @@
+import * as vscode from 'vscode';
+import * as path from 'node:path';
+import {manifestDocs,parseManifest,validateManifest} from './manifest';
+import {cachedPackageNames,packagesFrom} from './packages';
+
+export function registerManifest(context:vscode.ExtensionContext) {
+    const selector=[{language:'xtpkg',scheme:'file'},{language:'toml',pattern:'**/xtpkg.toml',scheme:'file'}];
+    const diagnostics=vscode.languages.createDiagnosticCollection('xtpkg');const timers=new Map<string,NodeJS.Timeout>();
+    const update=(document:vscode.TextDocument)=>{
+        if(path.basename(document.uri.fsPath)!=='xtpkg.toml')return;
+        const old=timers.get(document.uri.toString());if(old)clearTimeout(old);const version=document.version;
+        timers.set(document.uri.toString(),setTimeout(()=>{
+            timers.delete(document.uri.toString());if(document.isClosed||document.version!==version)return;
+            const parsed=parseManifest(document.getText());const issues=validateManifest(parsed);
+            const installed=new Set(packagesFrom(path.dirname(document.uri.fsPath)).map(p=>p.name));
+            const result=issues.map(issue=>new vscode.Diagnostic(new vscode.Range(issue.line,issue.start,issue.line,issue.end),issue.message,vscode.DiagnosticSeverity.Error));
+            for(const declaration of parsed.declarations)if(declaration.section==='dependencies'&&!installed.has(declaration.key)) {
+                const diagnostic=new vscode.Diagnostic(new vscode.Range(declaration.line,declaration.start,declaration.line,declaration.end),`Package ${declaration.key} is not installed. Run LuauXTX: Install Dependencies explicitly.`,vscode.DiagnosticSeverity.Warning);diagnostic.code='xtpkg-missing-package';result.push(diagnostic);
+            }
+            diagnostics.set(document.uri,result);
+        },150));
+    };
+    const watcher=vscode.workspace.createFileSystemWatcher('**/packages/.xtpkg-imports.json');
+    const refresh=()=>{for(const document of vscode.workspace.textDocuments)update(document);};
+    context.subscriptions.push(diagnostics,watcher,watcher.onDidCreate(refresh),watcher.onDidChange(refresh),watcher.onDidDelete(refresh),
+        vscode.workspace.onDidOpenTextDocument(update),vscode.workspace.onDidChangeTextDocument(event=>update(event.document)),
+        vscode.workspace.onDidCloseTextDocument(document=>{diagnostics.delete(document.uri);const timer=timers.get(document.uri.toString());if(timer)clearTimeout(timer);timers.delete(document.uri.toString());}),
+        {dispose:()=>{for(const timer of timers.values())clearTimeout(timer);timers.clear();}},
+        vscode.languages.registerCompletionItemProvider(selector,{
+            provideCompletionItems(document,position) {
+                const prefix=document.getText(new vscode.Range(0,0,position.line,position.character));
+                const headers=[...prefix.matchAll(/^\s*\[([\w_.-]+)\]\s*$/gm)];const section=headers.at(-1)?.[1];const line=document.lineAt(position.line).text;
+                if(section==='dependencies')return cachedPackageNames(path.dirname(document.uri.fsPath)).map(name=>{
+                    const item=new vscode.CompletionItem(name,vscode.CompletionItemKind.Module);item.insertText=`"${name}" = "*"`;item.detail='Installed package or local registry metadata';return item;
+                });
+                const names=line.trimStart().startsWith('[')||!section?['package','dependencies','scripts','bin']:section==='package'?['name','version','entry','description','license','repository']:[];
+                return names.map(name=>{const item=new vscode.CompletionItem(name,vscode.CompletionItemKind.Property);item.documentation=manifestDocs[name];item.insertText=line.trimStart().startsWith('[')?name:`${name} = ""`;return item;});
+            },
+        },'[','"'),
+        vscode.languages.registerHoverProvider(selector,{
+            provideHover(document,position) {
+                const parsed=parseManifest(document.getText());const declaration=parsed.declarations.find(d=>d.line===position.line&&position.character>=d.start&&position.character<=d.end);
+                if(!declaration)return undefined;
+                const installed=packagesFrom(path.dirname(document.uri.fsPath)).find(p=>p.name===declaration.key);
+                const description=declaration.section==='dependencies'?`Installed dependency **${declaration.key}**${installed?.version?` (${installed.version})`:''}.\n\nSpecification: \`${declaration.value}\``:manifestDocs[declaration.key];
+                return description?new vscode.Hover(description):undefined;
+            },
+        }),
+        vscode.languages.registerDefinitionProvider(selector,{
+            provideDefinition(document,position) {
+                const parsed=parseManifest(document.getText());const declaration=parsed.declarations.find(d=>d.line===position.line&&d.section==='dependencies');
+                const installed=declaration&&packagesFrom(path.dirname(document.uri.fsPath)).find(p=>p.name===declaration.key);
+                return installed?new vscode.Location(vscode.Uri.file(installed.entry),new vscode.Position(0,0)):undefined;
+            },
+        }),
+        vscode.languages.registerCodeActionsProvider(selector,{
+            provideCodeActions(document,_range,actionContext) {
+                if(!actionContext.diagnostics.some(d=>d.code==='xtpkg-missing-package'))return [];
+                const action=new vscode.CodeAction('Install project dependencies',vscode.CodeActionKind.QuickFix);action.command={command:'luauxtx.install',title:action.title,arguments:[document.uri]};return [action];
+            },
+        },{providedCodeActionKinds:[vscode.CodeActionKind.QuickFix]}),
+    );
+    refresh();
+}

@@ -1,0 +1,63 @@
+{
+  "name": "luauxtx",
+  "displayName": "LuauXTX",
+  "description": "Semantic Luau language tooling with native LuauXTX and XTPKG support",
+  "version": "0.1.0",
+  "publisher": "LuauXTX",
+  "license": "MIT",
+  "repository": {"type":"git","url":"https://github.com/LuauXTX/luauxtx-lsp"},
+  "engines": {"vscode":"^1.106.0"},
+  "categories": ["Programming Languages", "Linters", "Formatters"],
+  "main": "./out/extension.js",
+  "activationEvents": ["onLanguage:luau", "onLanguage:lua", "workspaceContains:**/xtpkg.toml", "onLanguage:xtpkg", "onStartupFinished"],
+  "capabilities": {"untrustedWorkspaces":{"supported":"limited","description":"Bundled static analysis only. Commands, custom binaries and formatting require trust."}},
+  "scripts": {
+    "compile":"tsc -p .",
+    "test:unit":"npm run compile && node --test out/test/unit/*.test.js",
+    "test:integration":"npm run compile && node out/test/run.js",
+    "vscode:prepublish":"npm run compile",
+    "package":"vsce package"
+  },
+  "dependencies": {"vscode-languageclient":"11.0.1"},
+  "devDependencies": {"@types/node":"^22.0.0", "@types/vscode":"^1.106.0", "@vscode/test-electron":"^3.1.0", "@vscode/vsce":"4.1.1", "typescript":"^5.9.3"},
+  "contributes": {
+    "languages": [
+      {"id":"luau","aliases":["LuauXTX","Luau"],"extensions":[".luau"],"configuration":"./language-configuration.json"},
+      {"id":"xtpkg","aliases":["XTPKG Manifest"],"filenames":["xtpkg.toml"],"configuration":"./toml-language-configuration.json"}
+    ],
+    "grammars": [
+      {"language":"luau","scopeName":"source.luau","path":"./syntaxes/luau.tmLanguage.json"},
+      {"language":"xtpkg","scopeName":"source.xtpkg","path":"./syntaxes/xtpkg.tmLanguage.json"}
+    ],
+    "snippets": [{"language":"luau","path":"./snippets/luau.json"}],
+    "commands": [
+      {"command":"luauxtx.restartServer","title":"LuauXTX: Restart Language Server"},
+      {"command":"luauxtx.showOutput","title":"LuauXTX: Show Server Output"},
+      {"command":"luauxtx.selectRuntime","title":"LuauXTX: Select Runtime"},
+      {"command":"luauxtx.runFile","title":"LuauXTX: Run Current File"},
+      {"command":"luauxtx.init","title":"LuauXTX: Initialize Project"},
+      {"command":"luauxtx.install","title":"LuauXTX: Install Dependencies"},
+      {"command":"luauxtx.add","title":"LuauXTX: Add Package"},
+      {"command":"luauxtx.update","title":"LuauXTX: Update Packages"},
+      {"command":"luauxtx.runScript","title":"LuauXTX: Run Project Script"},
+      {"command":"luauxtx.packageDocs","title":"LuauXTX: Open Package Documentation"}
+    ],
+    "configuration": {"title":"LuauXTX","properties": {
+      "luauxtx.lsp.enabled":{"type":"boolean","default":true,"scope":"resource"},
+      "luauxtx.lsp.path":{"type":"string","default":"auto","scope":"machine-overridable","description":"Native server path; auto uses the bundled executable."},
+      "luauxtx.runtime.path":{"type":"string","default":"auto","scope":"machine-overridable"},
+      "luauxtx.xtpkg.path":{"type":"string","default":"auto","scope":"machine-overridable"},
+      "luauxtx.analysis.mode":{"type":"string","enum":["strict","nonstrict","nocheck"],"default":"strict","scope":"resource"},
+      "luauxtx.analysis.diagnostics":{"type":"boolean","default":true,"scope":"resource"},
+      "luauxtx.analysis.maxFiles":{"type":"integer","minimum":1,"maximum":10000,"default":5000,"scope":"resource"},
+      "luauxtx.completion.autoImports":{"type":"boolean","default":true,"scope":"resource"},
+      "luauxtx.inlayHints.enabled":{"type":"boolean","default":true,"scope":"resource"},
+      "luauxtx.inlayHints.variableTypes":{"type":"boolean","default":true,"scope":"resource"},
+      "luauxtx.inlayHints.parameterNames":{"type":"string","enum":["none","literals","all"],"default":"literals","scope":"resource"},
+      "luauxtx.inlayHints.returnTypes":{"type":"boolean","default":false,"scope":"resource"},
+      "luauxtx.formatting.enabled":{"type":"boolean","default":true,"scope":"resource"},
+      "luauxtx.formatting.path":{"type":"string","default":"auto","scope":"machine-overridable","description":"StyLua executable; formatting settings live in stylua.toml."},
+      "luauxtx.trace.server":{"type":"string","enum":["off","messages","verbose"],"default":"off","scope":"resource"}
+    }}
+  }
+}

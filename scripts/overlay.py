@@ -36,6 +36,12 @@ patch("src/WorkspaceFileResolver.cpp", [
      'if (std::optional<std::string> contents = std::nullopt) // Executable config is disabled'),
     ('if (base && isInitLuauFile(uri))', 'if (false) // LuauXTX init files resolve from their own directory'),
 ])
+patch("src/include/LSP/ClientConfiguration.hpp", [
+    ('bool enableFragmentAutocomplete = true;', 'bool enableFragmentAutocomplete = false;'),
+    ('bool autocompleteEnd = false;\n    std::vector<std::string> ignoreGlobs',
+     'bool autocompleteEnd = false;\n    std::string xtxAnalysisMode = "strict";\n    std::vector<std::string> ignoreGlobs'),
+    ('index, fflags, bytecode, format, plugins);', 'index, fflags, bytecode, format, plugins, xtxAnalysisMode);'),
+])
 patch("src/operations/Rename.cpp", [
     ('for (const auto& reference : references)\n    {', '''for (const auto& reference : references)
     {

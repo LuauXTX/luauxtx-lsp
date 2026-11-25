@@ -1,0 +1,7 @@
+src/**
+test/**
+tsconfig.json
+**/*.map
+out/test/**
+.env*
+.npmrc

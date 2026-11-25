@@ -1,0 +1,108 @@
+/** XTPKG's scalar TOML dialect, ported from xtpkg/src/package/Toml.luau.
+ * This parser is for manifests, never for Luau semantic analysis. */
+export interface Issue {line:number;start:number;end:number;message:string}
+export interface Declaration {section:string;key:string;value:string|number|boolean;line:number;start:number;end:number}
+export interface Manifest {sections:Record<string,Record<string,string|number|boolean>>;declarations:Declaration[];issues:Issue[]}
+const supported=new Set(['package','dependencies','scripts','bin']);
+export function validName(value:string):boolean {
+    if(value.length>120)return false;
+    const parts=value.split('/');return parts.length<=2&&parts.every(part=>part.length>0&&part.length<=60&&/^[a-z0-9][a-z0-9_-]*$/.test(part)&&!isReserved(part));
+}
+function isReserved(value:string){return /^(con|prn|aux|nul|com\d|lpt\d)$/i.test(value.split('.')[0]);}
+export function safeRelative(value:string):boolean {
+    return value.length>0&&value.length<=1024&&value.split('/').every(part=>part!==''&&part!=='.'&&part!=='..'&&!/[ .]$/.test(part)&&/^[A-Za-z0-9_.+@ ()-]+$/.test(part)&&!isReserved(part));
+}
+function uncomment(line:string):string {
+    let quote='',escaped=false;
+    for(let i=0;i<line.length;i++) {
+        const c=line[i];
+        if(quote){if(quote==='"'&&c==='\\'&&!escaped)escaped=true;else if(c===quote&&!escaped)quote='';else escaped=false;}
+        else if(c==='"'||c==="'")quote=c;else if(c==='#')return line.slice(0,i);
+    }
+    return line;
+}
+function scalar(value:string):string|number|boolean {
+    if(value[0]==='"'){const parsed:unknown=JSON.parse(value);if(typeof parsed==='string')return parsed;}
+    else if(value[0]==="'"&&value.endsWith("'")&&!value.slice(1,-1).includes("'"))return value.slice(1,-1);
+    else if(value==='true'||value==='false')return value==='true';
+    else if(/^-?\d+$/.test(value))return Number(value);
+    throw new Error('Use a single-line quoted string, boolean or integer. XTPKG does not accept arrays/inline tables here.');
+}
+export function parseManifest(text:string):Manifest {
+    const result:Manifest={sections:{},declarations:[],issues:[]};let section:string|undefined;const seen=new Set<string>();
+    if(Buffer.byteLength(text)>1024*1024){result.issues.push({line:0,start:0,end:1,message:'xtpkg.toml exceeds 1 MiB'});return result;}
+    for(const [number,raw] of text.split(/\r?\n/).entries()) {
+        const line=uncomment(raw).trim();if(!line)continue;
+        const issue=(message:string)=>result.issues.push({line:number,start:0,end:raw.length,message});
+        if(line.startsWith('[')) {
+            const header=/^\[([\w_.-]+)\]$/.exec(line);if(!header){issue('Unsupported or malformed TOML table header');section=undefined;continue;}
+            section=header[1];if(seen.has(section))issue(`Duplicate TOML table: ${section}`);seen.add(section);
+            if(supported.has(section))result.sections[section]??={};continue;
+        }
+        if(!section){issue('Manifest values must be inside a table');continue;}
+        if(!supported.has(section))continue;
+        const match=/^("[^"\r\n]+"|'[^'\r\n]+'|[\w_-]+)\s*=\s*(.+)$/.exec(line);
+        if(!match){issue('Malformed TOML declaration');continue;}
+        try {
+            const key=match[1].startsWith('"')||match[1].startsWith("'")?String(scalar(match[1])):match[1];
+            const value=scalar(match[2].trim());
+            if(Object.hasOwn(result.sections[section],key)){issue(`Duplicate TOML key: ${key}`);continue;}
+            result.sections[section][key]=value;const start=raw.indexOf(match[1]);
+            result.declarations.push({section,key,value,line:number,start,end:start+match[1].length});
+        }catch(error){issue(String(error));}
+    }
+    return result;
+}
+function semver(value:string):boolean {
+    if(value.length>256)return false;
+    const match=/^(0|[1-9]\d*)\.(0|[1-9]\d*)\.(0|[1-9]\d*)(?:-([0-9A-Za-z.-]+))?(?:\+([0-9A-Za-z.-]+))?$/.exec(value);
+    return !!match&&(!match[4]||match[4].split('.').every(p=>p!==''&&(!/^\d+$/.test(p)||p==='0'||!p.startsWith('0'))))&&(!match[5]||match[5].split('.').every(p=>p!==''));
+}
+export function validRange(value:string):boolean {
+    if(!value||value.length>512)return false;
+    return value.trim().split(/\s+/).every(token=>{
+        if(['*','x','X'].includes(token))return true;
+        const wildcard=/^(0|[1-9]\d*)\.(0|[1-9]\d*)\.[xX*]$/.test(token);if(wildcard)return true;
+        const match=/^(\^|~|>=|<=|>|<|=)?(.+)$/.exec(token);return !!match&&semver(match[2]);
+    });
+}
+export function validSpec(value:string):boolean {
+    if(!value||value.length>2048||/[\x00-\x1f\x7f]/.test(value))return false;
+    if(value.startsWith('path:'))return value.length>5;
+    if(value.startsWith('./')||value.startsWith('../')||value.startsWith('/')||/^[A-Za-z]:[/\\]/.test(value))return true;
+    if(value.startsWith('git+')){const match=/^git\+(https:\/\/.+)#([0-9a-f]{40})$/.exec(value);return !!match&&validRepository(match[1]);}
+    return validRange(value);
+}
+function validRepository(value:string):boolean {
+    try {const url=new URL(value);return url.protocol==='https:'&&!url.username&&!url.password&&!url.search&&!url.hash&&url.hostname!==''&&!/\s/.test(value);}catch{return false;}
+}
+export function validateManifest(parsed:Manifest):Issue[] {
+    const issues=[...parsed.issues];const packageSection=parsed.sections.package;
+    if(!packageSection){issues.push({line:0,start:0,end:1,message:'Missing [package] table'});return issues;}
+    const error=(section:string,key:string,message:string)=>{
+        const declaration=parsed.declarations.find(d=>d.section===section&&d.key===key);
+        issues.push({line:declaration?.line??0,start:declaration?.start??0,end:declaration?.end??1,message});
+    };
+    if(typeof packageSection.name!=='string'||!validName(packageSection.name))error('package','name','Invalid package.name (expected lowercase name or scope/name)');
+    if(typeof packageSection.version!=='string'||!semver(packageSection.version))error('package','version','package.version must be an exact SemVer 2.0 version');
+    if(typeof packageSection.entry!=='string'||!safeRelative(packageSection.entry)||!/.+\.lua(u)?$/.test(packageSection.entry))error('package','entry','package.entry must be a safe relative .lua/.luau file');
+    for(const key of ['native','capabilities'])if(key in packageSection)error('package',key,'Native capabilities are not supported by this XTPKG version');
+    for(const key of ['description','license','repository']) {
+        const value=packageSection[key];if(value!==undefined&&(typeof value!=='string'||!value||value.length>4096))error('package',key,`package.${key} must be a non-empty string`);
+    }
+    if(typeof packageSection.repository==='string'&&!validRepository(packageSection.repository))error('package','repository','Use a credential-free HTTPS repository URL');
+    for(const section of ['dependencies','scripts','bin']) {
+        const values=parsed.sections[section]??{};const limit=section==='bin'?64:256;
+        if(Object.keys(values).length>limit)error(section,'',`Too many ${section} declarations (limit ${limit})`);
+        for(const [key,value]of Object.entries(values)) {
+            if(typeof value!=='string'||!value){error(section,key,'Expected a non-empty string');continue;}
+            if(section==='dependencies'&&(!validName(key)||!validSpec(value)))error(section,key,'Invalid dependency name/specification; use supported ranges, paths, or exact HTTPS Git commits');
+            if(section==='bin'&&(!validName(key)||key.includes('/')||!safeRelative(value)||!/.+\.lua(u)?$/.test(value)))error(section,key,'Executable needs a portable unscoped name and safe relative .lua/.luau entry');
+        }
+    }
+    return issues;
+}
+export const manifestDocs:Record<string,string>={
+    package:'Package identity and entrypoint.',dependencies:'Package names mapped to version ranges or explicit source specifications.',scripts:'Commands run only by an explicit xtpkg run action.',bin:'Executable names mapped to relative Luau entrypoints.',
+    name:'Lowercase name or scope/name, with digits, hyphens and underscores.',version:'Exact semantic version, e.g. 1.2.3.',entry:'Safe relative .lua/.luau module entrypoint.',description:'Non-empty package description.',license:'Package license identifier.',repository:'Credential-free HTTPS source repository.',
+};

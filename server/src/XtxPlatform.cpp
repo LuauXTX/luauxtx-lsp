@@ -44,6 +44,13 @@ Platform::Platform(WorkspaceFileResolver* resolver,WorkspaceFolder* folder):LSPP
     }
     std::sort(natives.begin(),natives.end());
 }
+void Platform::setupWithConfiguration(const ClientConfiguration& config) {
+    auto mode=config.xtxAnalysisMode=="nonstrict"?Luau::Mode::Nonstrict:config.xtxAnalysisMode=="nocheck"?Luau::Mode::NoCheck:Luau::Mode::Strict;
+    if(fileResolver->defaultConfig.mode!=mode) {
+        fileResolver->defaultConfig.mode=mode;fileResolver->clearConfigCache();
+        for(const auto& [name,_]:workspaceFolder->frontend.sourceNodes)workspaceFolder->frontend.markDirty(name);
+    }
+}
 std::optional<Luau::ModuleInfo> Platform::resolveStringRequire(const Luau::ModuleInfo* context,
     const std::string& specifier,const Luau::TypeCheckLimits&) {
     if(!context)return std::nullopt;

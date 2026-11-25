@@ -9,6 +9,7 @@ class Platform final : public LSPPlatform {
     std::vector<std::string> natives;
 public:
     Platform(WorkspaceFileResolver* resolver, WorkspaceFolder* folder);
+    void setupWithConfiguration(const ClientConfiguration& config) override;
     std::optional<Luau::ModuleInfo> resolveStringRequire(const Luau::ModuleInfo* context,
         const std::string& specifier,const Luau::TypeCheckLimits& limits) override;
     void onDidChangeWatchedFiles(const lsp::FileEvent& change) override;
