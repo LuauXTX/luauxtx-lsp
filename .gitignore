@@ -1,0 +1,10 @@
+/local/
+/build/
+/dist/
+/vscode/node_modules/
+/vscode/out/
+/vscode/bin/
+*.vsix
+__pycache__/
+.DS_Store
+Thumbs.db
