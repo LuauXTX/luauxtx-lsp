@@ -49,6 +49,7 @@ jobs:
       - run: npm ci --prefix vscode --ignore-scripts
       - run: npm run test:unit --prefix vscode
       - run: python scripts/package.py --server build/bin/luauxtx-lsp${{ matrix.exe }} --target ${{ matrix.target }}
+      - run: python tests/artifacts.py
       - if: runner.os == 'Linux'
         run: xvfb-run -a npm run test:integration --prefix vscode
       - if: runner.os != 'Linux'

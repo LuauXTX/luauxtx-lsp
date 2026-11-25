@@ -7,8 +7,8 @@ import threading
 import time
 
 class Client:
-    def __init__(self, executable, root, settings=None, additional_roots=()):
-        self.process=subprocess.Popen([str(executable),'lsp'],stdin=subprocess.PIPE,stdout=subprocess.PIPE,stderr=subprocess.PIPE)
+    def __init__(self, executable, root, settings=None, additional_roots=(), arguments=()):
+        self.process=subprocess.Popen([str(executable),'lsp',*arguments],stdin=subprocess.PIPE,stdout=subprocess.PIPE,stderr=subprocess.PIPE)
         self.pending={};self.events=[];self.messages=queue.Queue();self.next_id=0;self.settings=settings or {}
         self.errors=[]
         threading.Thread(target=self._read,daemon=True).start()

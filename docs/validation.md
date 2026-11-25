@@ -20,11 +20,13 @@ the engine and Luau submodule pins are verified by the bootstrap script.
 | Real XTPKG install/frozen + runtime + LSP | XTGUI options/components/state errors, Pretty/XTest inference and package navigation passed; lock unchanged by analysis |
 | Companion package runtime regressions | XTGUI 35 tests passed; XTest 210 integration checks and 48 Luau self-tests passed |
 | Ecosystem example | Installed demo opened, rendered and closed a real native GPU window successfully |
+| Distribution | VSIX installed in a temporary VS Code profile; distributed server/definitions/dependencies and native navigation passed |
 
 The package test clones local committed sources, installs them with the native
 runtime and real XTPKG, then checks bare imports and semantic requests. The
-language server does not invoke those tools. XTGUI supplies its own public types
-and XTest annotates its cached return; no package names are hardcoded in the LSP.
+language server does not invoke those tools. XTGUI supplies its own flattened
+public types, XTest declares its matcher/registration/result contracts, and Pretty
+declares its printer/optional-options contract; no package names are hardcoded in the LSP.
 Those companion source changes are local commits and must be distributed with
 the packages to benefit users of older package releases.
 
@@ -82,3 +84,8 @@ the checks listed above have local integration evidence. Invalid project Lua
 is diagnosed, not executed. Dynamic user tables and metaprogrammed exports may
 need package-side type annotations. The configured bounded index can produce
 partial whole-workspace results beyond its limits, with a warning at the file cap.
+
+XTGUI's constructor declarations use dot calls for contextual inference; colon
+calls still work at runtime. Its render callback's optional namespace parameter
+is dynamic to bound recursive type complexity; the captured `gui` import remains
+fully typed. These package-side limits are documented in XTGUI's public API guide.

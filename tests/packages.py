@@ -54,10 +54,15 @@ def main():
                 items=completion(text,'package.',8);assert any(i['label']==expected for i in items),(package,items)
                 definition=client.request('textDocument/definition',{'textDocument':{'uri':main.as_uri()},'position':position(text,package,2)})
                 assert '/packages/' in json.dumps(definition).replace('\\','/'),definition
+            example=(Path(__file__).resolve().parents[1]/'examples/ecosystem/main.luau').read_text(encoding='utf8')
+            change(example)
+            diagnostics=client.request('textDocument/diagnostic',{'textDocument':{'uri':main.as_uri()}})
+            assert not [i for i in diagnostics['items'] if i.get('severity')==1],diagnostics
         assert (project/'xtpkg.lock').read_bytes()==original_lock,'Analysis modified the lockfile'
         if a.gui:
             shutil.copy2(Path(__file__).resolve().parents[1]/'examples/ecosystem/main.luau',main)
-            run([a.runtime.resolve(),main,'--smoke'],project,env)
+            output=run([a.runtime.resolve(),main,'--smoke'],project,env)
+            assert 'ecosystem smoke: two completed frames' in output,output
             print('Installed ecosystem example opened, rendered and closed a real native window successfully')
         print('Real XTPKG integration passed: install/frozen, runtime imports, XTGUI fields/options/state/errors, Pretty/XTest inference and package navigation')
 if __name__=='__main__':main()
