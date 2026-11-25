@@ -7,6 +7,6 @@
   "Condition":{"prefix":"if","body":["if ${1:condition} then","\t$0","end"]},
   "Protected call":{"prefix":"pcall","body":["local ${1:ok}, ${2:result} = pcall(function()","\t$0","end)"]},
   "XTGUI import":{"prefix":"xtgui","body":["local gui = require(\"xtgui\")","$0"]},
-  "XTest case":{"prefix":"xtest","body":["test(\"${1:description}\", function()","\texpect(${2:value}):toBe(${3:expected})","\t$0","end)"]},
+  "XTest case":{"prefix":"xtest","body":["t.test(\"${1:description}\", function()","\tt.expect(${2:value}):toBe(${3:expected})","\t$0","end)"]},
   "XTest suite":{"prefix":"xtsuite","body":["local t = require(\"xtest\")","t.describe(\"${1:suite}\", function()","\tt.test(\"${2:case}\", function()","\t\tt.expect(${3:value}):toBe(${4:expected})","\tend)","end)","$0"]}
 }

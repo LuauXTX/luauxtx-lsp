@@ -1,7 +1,8 @@
 import * as vscode from 'vscode';
 import * as path from 'node:path';
 import {manifestDocs,parseManifest,validateManifest} from './manifest';
-import {cachedPackageNames,packagesFrom} from './packages';
+import {cachedPackageNames,packagesFrom,readBounded} from './packages';
+import {parseLock} from './lockfile';
 
 export function registerManifest(context:vscode.ExtensionContext) {
     const selector=[{language:'xtpkg',scheme:'file'},{language:'toml',pattern:'**/xtpkg.toml',scheme:'file'}];
@@ -14,13 +15,20 @@ export function registerManifest(context:vscode.ExtensionContext) {
             const parsed=parseManifest(document.getText());const issues=validateManifest(parsed);
             const installed=new Set(packagesFrom(path.dirname(document.uri.fsPath)).map(p=>p.name));
             const result=issues.map(issue=>new vscode.Diagnostic(new vscode.Range(issue.line,issue.start,issue.line,issue.end),issue.message,vscode.DiagnosticSeverity.Error));
+            try {
+                const lock=parseLock(readBounded(path.join(path.dirname(document.uri.fsPath),'xtpkg.lock'),4*1024*1024));
+                const dependencies=parsed.sections.dependencies??{};
+                if(Object.keys(dependencies).length!==Object.keys(lock.roots).length||Object.entries(dependencies).some(([name,spec])=>lock.roots[name]!==spec)) {
+                    const diagnostic=new vscode.Diagnostic(new vscode.Range(0,0,0,1),'xtpkg.lock does not match the manifest. Run LuauXTX: Install Dependencies explicitly.',vscode.DiagnosticSeverity.Warning);diagnostic.code='xtpkg-lock-stale';result.push(diagnostic);
+                }
+            }catch{/* Missing/unsupported locks remain the package manager's responsibility. */}
             for(const declaration of parsed.declarations)if(declaration.section==='dependencies'&&!installed.has(declaration.key)) {
                 const diagnostic=new vscode.Diagnostic(new vscode.Range(declaration.line,declaration.start,declaration.line,declaration.end),`Package ${declaration.key} is not installed. Run LuauXTX: Install Dependencies explicitly.`,vscode.DiagnosticSeverity.Warning);diagnostic.code='xtpkg-missing-package';result.push(diagnostic);
             }
             diagnostics.set(document.uri,result);
         },150));
     };
-    const watcher=vscode.workspace.createFileSystemWatcher('**/packages/.xtpkg-imports.json');
+    const watcher=vscode.workspace.createFileSystemWatcher('**/{xtpkg.lock,.xtpkg-imports.json}');
     const refresh=()=>{for(const document of vscode.workspace.textDocuments)update(document);};
     context.subscriptions.push(diagnostics,watcher,watcher.onDidCreate(refresh),watcher.onDidChange(refresh),watcher.onDidDelete(refresh),
         vscode.workspace.onDidOpenTextDocument(update),vscode.workspace.onDidChangeTextDocument(event=>update(event.document)),
@@ -42,7 +50,8 @@ export function registerManifest(context:vscode.ExtensionContext) {
                 const parsed=parseManifest(document.getText());const declaration=parsed.declarations.find(d=>d.line===position.line&&position.character>=d.start&&position.character<=d.end);
                 if(!declaration)return undefined;
                 const installed=packagesFrom(path.dirname(document.uri.fsPath)).find(p=>p.name===declaration.key);
-                const description=declaration.section==='dependencies'?`Installed dependency **${declaration.key}**${installed?.version?` (${installed.version})`:''}.\n\nSpecification: \`${declaration.value}\``:manifestDocs[declaration.key];
+                let locked;try{locked=parseLock(readBounded(path.join(path.dirname(document.uri.fsPath),'xtpkg.lock'),4*1024*1024)).packages[declaration.key];}catch{/* Optional metadata. */}
+                const description=declaration.section==='dependencies'?`${installed?'Installed':'Declared'} dependency **${declaration.key}**${installed?.version?` (${installed.version})`:''}.\n\nSpecification: \`${declaration.value}\`${locked?`\n\nLocked: ${locked.version}, revision \`${locked.revision}\``:''}`:manifestDocs[declaration.key];
                 return description?new vscode.Hover(description):undefined;
             },
         }),
@@ -55,7 +64,7 @@ export function registerManifest(context:vscode.ExtensionContext) {
         }),
         vscode.languages.registerCodeActionsProvider(selector,{
             provideCodeActions(document,_range,actionContext) {
-                if(!actionContext.diagnostics.some(d=>d.code==='xtpkg-missing-package'))return [];
+                if(!actionContext.diagnostics.some(d=>d.code==='xtpkg-missing-package'||d.code==='xtpkg-lock-stale'))return [];
                 const action=new vscode.CodeAction('Install project dependencies',vscode.CodeActionKind.QuickFix);action.command={command:'luauxtx.install',title:action.title,arguments:[document.uri]};return [action];
             },
         },{providedCodeActionKinds:[vscode.CodeActionKind.QuickFix]}),
