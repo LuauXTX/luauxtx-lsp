@@ -3,7 +3,14 @@ import * as assert from 'node:assert/strict';
 import * as fs from 'node:fs';
 import * as os from 'node:os';
 import * as path from 'node:path';
-import {launcherTool} from '../../tools';
+import {launcherTool,runArguments} from '../../tools';
+test('Run Current File maps only supported native modes to flags',()=>{
+    const file='path with spaces/main.luau';
+    assert.deepEqual(runArguments(file,'directives'),[file]);
+    assert.deepEqual(runArguments(file,'off'),['--no-native',file]);
+    assert.deepEqual(runArguments(file,'all'),['--native-all',file]);
+    assert.deepEqual(runArguments(file,'--allow-ffi'),[file]);
+});
 test('generated Windows launcher is decoded without shell execution',()=>{
     const root=fs.mkdtempSync(path.join(os.tmpdir(),'xtx-launcher-'));
     try {

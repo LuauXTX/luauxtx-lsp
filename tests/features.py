@@ -69,7 +69,7 @@ def main():
             hover=request('hover',text,'ffi.load',6)
             assert '--allow-ffi' in json.dumps(hover),hover
             signature=request('signatureHelp',text,'bind("add", ',12)
-            assert 'ffi.Signature' in signature['signatures'][0]['label'],signature
+            assert 'ffi.Signature' in json.dumps(signature) and 'string' in json.dumps(signature),signature
             text='local module=require("scope/w")';change(text)
             items=request('completion',text,'scope/w',7);assert any(i['label']=='scope/widget' for i in items),items
             (root/'sibling.luau').write_text('return 1')

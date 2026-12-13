@@ -27,12 +27,14 @@ export type Memory = {
 -- Argument and result types depend on the runtime signature and native export.
 export type BoundFunction = (...any) -> ...any
 export type Library = {
-    --- Bind an exported function. The signature must match its native ABI.
-    bind: (self: Library, name: string, signature: Signature) -> BoundFunction,
+    --- Bind an export with a descriptor or a signature such as "(i32, i32) -> i32".
+    bind: (self: Library, name: string, signature: Signature | string) -> BoundFunction,
 }
+export type Bindings = { [string]: Signature | string }
+export type BoundLibrary = Library & { [string]: BoundFunction }
 type FFI = {
     --- Load a trusted native library. Requires --allow-ffi and bypasses the Luau sandbox.
-    load: (path: string) -> Library,
+    load: ((path: string) -> Library) & ((path: string, bindings: Bindings) -> BoundLibrary),
     --- Allocate 1 byte to 64 MiB of zero-initialized native memory.
     alloc: (byteCount: number) -> Memory,
 }

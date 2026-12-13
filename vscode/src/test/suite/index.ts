@@ -57,6 +57,7 @@ export async function run() {
         await vscode.workspace.fs.writeFile(script,Buffer.from('fs.writeSync('+JSON.stringify(marker.fsPath.replace(/\\/g,'/'))+',"forwarded")'));
         const runnable=await vscode.workspace.openTextDocument(script);await vscode.window.showTextDocument(runnable);
         await vscode.workspace.getConfiguration('luauxtx',script).update('runtime.path',process.env.XTX_TEST_RUNTIME,vscode.ConfigurationTarget.Workspace);
+        await vscode.workspace.getConfiguration('luauxtx',script).update('runtime.nativeMode','all',vscode.ConfigurationTarget.Workspace);
         await vscode.commands.executeCommand('luauxtx.runFile');
         await until(async()=>{try{return Buffer.from(await vscode.workspace.fs.readFile(marker)).toString()==='forwarded'?true:undefined;}catch{return undefined;}},'Run Current File process task with spaces');
         if(process.env.XTX_TEST_XTPKG) {

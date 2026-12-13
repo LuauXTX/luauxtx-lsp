@@ -2,7 +2,7 @@ import * as vscode from 'vscode';
 import * as path from 'node:path';
 import * as fs from 'node:fs';
 import {config} from './configuration';
-import {runtimeTool,packageTool,Tool} from './tools';
+import {runtimeTool,packageTool,runArguments,Tool} from './tools';
 import {owningProject,packagesFrom,readBounded} from './packages';
 import {parseManifest,validName,validSpec} from './manifest';
 import {Server} from './client';
@@ -35,7 +35,9 @@ export function registerCommands(context:vscode.ExtensionContext,server:Server) 
         trusted();const document=vscode.window.activeTextEditor?.document;
         if(!document||document.uri.scheme!=='file'||!['luau','lua'].includes(document.languageId))throw new Error('Open a saved Luau source file first.');
         if(!await document.save())return;
-        await execute('Run '+path.basename(document.uri.fsPath),runtimeTool(config(document.uri).get<string>('runtime.path','auto')),[document.uri.fsPath],path.dirname(document.uri.fsPath));
+        const settings=config(document.uri);
+        const args=runArguments(document.uri.fsPath,settings.get<string>('runtime.nativeMode','directives'));
+        await execute('Run '+path.basename(document.uri.fsPath),runtimeTool(settings.get<string>('runtime.path','auto')),args,path.dirname(document.uri.fsPath));
     });
     for(const [name,command]of [['init','init'],['install','install'],['update','update']]as const)register(name,async uri=>{
         trusted();const root=await folder(uri);if(!root)return;

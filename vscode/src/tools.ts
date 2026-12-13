@@ -1,6 +1,12 @@
 import * as fs from 'node:fs';
 import * as path from 'node:path';
 export interface Tool { command: string; args: string[] }
+// Only forward known flags. A workspace setting must never grant FFI access.
+export function runArguments(file: string, nativeMode: string): string[] {
+    if(nativeMode==='all')return ['--native-all',file];
+    if(nativeMode==='off')return ['--no-native',file];
+    return [file];
+}
 export function findExecutable(names: string[], env=process.env): string | undefined {
     for(const directory of (env.PATH ?? '').split(path.delimiter)) for(const name of names) {
         const candidate=path.join(directory.replace(/^"|"$/g,''),name);

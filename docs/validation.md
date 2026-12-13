@@ -1,5 +1,18 @@
 # Validation record
 
+## 0.1.2
+
+The Windows x64 Release build passed CTest, all four stdio suites, the runtime
+source hash check and 16 extension unit tests. All 29 native declarations
+typechecked in the build and the extracted server ZIP. The runtime FFI
+example and JIT benchmark produced no language server errors.
+
+The VSIX installed and resolved native definitions in an isolated VS Code
+profile. Normal and Restricted Mode integration tests passed. Run Current
+File was exercised with `luauxtx.runtime.nativeMode` set to `all`. Unit tests
+also cover the default and disabled modes and reject FFI permission flags
+as native mode settings.
+
 ## 0.1.1
 
 The Windows x64 Release build passed CTest, all four stdio suites, the runtime

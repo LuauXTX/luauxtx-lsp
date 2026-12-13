@@ -1,5 +1,12 @@
 # Changelog
 
+## 0.1.2
+
+- Support string signatures and bulk library bindings alongside FFI table descriptors.
+- Highlight `--!native` and `@native` and add the `ffibind` snippet.
+- Select directive-based, all-function or interpreted execution for Run Current File
+  with `luauxtx.runtime.nativeMode`. FFI still requires explicit CLI permission.
+
 ## 0.1.1
 
 - Resolve and complete `@xtx/` as an alias for every `@luauxtx/` module.

@@ -8,7 +8,7 @@ static analysis without starting LuauXTX or XTPKG.
 ## Install
 
 Install the VSIX for your OS/architecture using **Extensions: Install from VSIX**
-or `code --install-extension luauxtx-0.1.1-win32-x64.vsix`. The executable,
+or `code --install-extension luauxtx-0.1.2-win32-x64.vsix`. The executable,
 29 native-module declarations and language client ship together; no server
 download or runtime installation is needed for analysis.
 
@@ -55,13 +55,16 @@ globals are typed too. Native declarations are parsed, never executed.
 ```luau
 --!strict
 local ffi = require("@xtx/ffi")
-local lib = ffi.load("./example.dll")
-local add = lib:bind("add", { args = { "i32", "i32" }, returns = "i32" })
-local result: number = add(10, 20)
+local lib = ffi.load("./example.dll", { add = "(i32, i32) -> i32" })
+local twice = lib:bind("twice", "(i32, (i32) -> i32) -> i32")
+local result: number = lib.add(10, 20)
+print(twice(3, function(n: number) return n * 2 end))
 ```
 
-The server checks signature descriptors, callback and struct declarations,
-and managed memory methods. Bound functions have dynamic arguments and results.
+The server checks table descriptors, callback and struct declarations,
+and managed memory methods. Use `ffi.Bindings` to annotate a bulk declaration
+for stricter checking. The runtime parses signature strings and resolves
+export names. Bound functions have dynamic arguments and results.
 In strict mode, annotate callback parameters, for example `function(n: number) return n * 2 end`.
 The server never loads libraries or inspects native exports. Running the script
 requires `luauxtx --allow-ffi script.luau` in a terminal. Run Current File
@@ -114,6 +117,7 @@ through VS Code process tasks, including paths containing spaces.
 | `luauxtx.lsp.enabled` | `true` |
 | `luauxtx.lsp.path` | `auto` (bundled server) |
 | `luauxtx.runtime.path`, `luauxtx.xtpkg.path` | `auto` |
+| `luauxtx.runtime.nativeMode` | `directives` (respect `--!native` and `@native`), `all` or `off` for Run Current File |
 | `luauxtx.analysis.mode` | `strict` (`nonstrict`, `nocheck` also supported) |
 | `luauxtx.analysis.diagnostics` | `true` |
 | `luauxtx.analysis.maxFiles` | `5000`, maximum `10000` |
@@ -199,5 +203,5 @@ on individual native members, a broader code-action test corpus and better types
 in dynamic third-party packages. This server cannot infer an accurate API from
 arbitrary runtime metaprogramming without package-side annotations. The native
 CLI currently reports the upstream engine version (1.70.1); extension/distribution
-version metadata is 0.1.1. Release workflows prepare drafts; no publishing happens
+version metadata is 0.1.2. Release workflows prepare drafts; no publishing happens
 during development or normal installation.

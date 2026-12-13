@@ -17,6 +17,7 @@ def main():
                 if errors:failures.append((str(path.relative_to(definitions)),errors))
             assert not failures,json.dumps(failures,indent=2)
             text='''--!strict
+--!native
 local gfx=require("@luauxtx/gfx")
 local font=gfx.loadFont(nil,16)
 local width:number=gfx.measureText("hello",font)
@@ -40,11 +41,19 @@ local adjust=lib:bind("adjust",{args={record},returns=record,abi="c"})
 lib:bind("visit",{args={"pointer",{callback={args={},returns="void",abi="system"}}},returns="u8"})
 local twice=lib:bind("twice",{args={"i32",{callback={args={"i32"},returns="i32"}}},returns="i32"})
 twice(3,function(n:number) return n*2 end)
+local short=lib:bind("add","(i32, i32) -> i32")
+local bulk=ffi.load("./example.dll", {add="(i32, i32) -> i32", twice="(i32, (i32) -> i32) -> i32", tiny={args={"i8"}, returns="i8"}})
+@native
+local function double(n:number):number return n*2 end
+local result:number=bulk.add(short(10,20),bulk.twice(3,double))
+bulk:bind("store","(pointer, u8) -> void")
 '''
             client.open(main,text)
             diagnostics=client.request('textDocument/diagnostic',{'textDocument':{'uri':main.as_uri()}})
             assert not [i for i in diagnostics['items'] if i.get('severity')==1],diagnostics
-            invalid=['ffi.alloc("four")','memory:read(0,"four")','lib:bind("x",{args={"void"},returns="i32"})',
+            invalid=['ffi.alloc("four")','memory:read(0,"four")','lib:bind("x",42)','ffi.load("example.dll",42)',
+                     'local bad:ffi.Bindings={add=42}',
+                     'lib:bind("x",{args={"void"},returns="i32"})',
                      'lib:bind("x",{args={},returns="invalid"})','lib:bind("x",{args={},returns="void",abi="invalid"})',
                      'lib:bind("x",{args={{callback={args={"void"},returns="i32"}}},returns="void"})',
                      'lib:bind("x",{args={{callback={args={},returns="void",abi="bad"}}},returns="void"})']
