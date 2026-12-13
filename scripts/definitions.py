@@ -39,7 +39,8 @@ def main():
     generated=ROOT/'definitions/luauxtx.d.luau';text=globals_text()
     if args.record:generated.write_text(text,encoding='utf8',newline='\n')
     elif generated.read_text(encoding='utf8')!=text:raise SystemExit('Generated globals are stale; run with --record after auditing')
-    sources=[*sorted((runtime/'lib').rglob('*.luau')),runtime/'src/native.rs',runtime/'src/resolution.rs',*sorted((runtime/'src/gfx').rglob('*.rs'))]
+    sources=[*sorted((runtime/'lib').rglob('*.luau')),runtime/'src/lib.rs',runtime/'src/native.rs',
+        runtime/'src/resolution.rs',*sorted((runtime/'src/ffi').rglob('*.rs')),*sorted((runtime/'src/gfx').rglob('*.rs'))]
     digest=lambda path:hashlib.sha256(path.read_bytes().replace(b'\r\n',b'\n')).hexdigest()
     snapshot={'format':1,'runtimeRevision':json.loads((ROOT/'dependencies.json').read_text())['runtimeRevision'],
         'runtimeSources':{path.relative_to(runtime).as_posix():digest(path) for path in sources},

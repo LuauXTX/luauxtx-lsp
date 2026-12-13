@@ -11,7 +11,7 @@ export async function run() {
     const api=await extension.activate();assert.ok(extension.isActive);
     if(process.env.XTX_TEST_UNTRUSTED==='1')assert.equal(vscode.workspace.isTrusted,false,'Test editor did not enter Restricted Mode');
     const root=vscode.workspace.workspaceFolders![0].uri;const file=vscode.Uri.joinPath(root,'main.luau');
-    await vscode.workspace.fs.writeFile(file,Buffer.from('--!strict\nlocal value: number="bad"\nlocal fs=require("@luauxtx/system/fs")\nfs.\n'));
+    await vscode.workspace.fs.writeFile(file,Buffer.from('--!strict\nlocal value: number="bad"\nlocal fs=require("@xtx/system/fs")\nfs.\n'));
     const document=await vscode.workspace.openTextDocument(file);await vscode.window.showTextDocument(document);
     await until(async()=>api.client?.isRunning()?true:undefined,'server startup');
     if(process.env.XTX_TEST_UNTRUSTED==='1') {

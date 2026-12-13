@@ -21,7 +21,7 @@ def main():
             text='local fs=require("system/fs")\nfs.';c.change(main,text,2)
             items=c.request('textDocument/completion',{'textDocument':{'uri':main.as_uri()},'position':{'line':1,'character':3}})
             assert any(i['label']=='localOverride' for i in items) and not any(i['label']=='readSync' for i in items),items
-            text='local fs=require("@luauxtx/system/fs")\nfs.';c.change(main,text,3)
+            text='local fs=require("@xtx/system/fs")\nfs.';c.change(main,text,3)
             items=c.request('textDocument/completion',{'textDocument':{'uri':main.as_uri()},'position':{'line':1,'character':3}})
             assert any(i['label']=='readSync' for i in items) and not any(i['label']=='localOverride' for i in items),items
             # Imported aliases refer to the open buffer, not stale disk content.

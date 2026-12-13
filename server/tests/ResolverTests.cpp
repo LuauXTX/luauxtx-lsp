@@ -14,6 +14,8 @@ int main(){
         write(root/"packages/.xtpkg-imports.json",R"({"scope/pkg":{"path":"./scope/pkg","entry":"src/init.luau"}})");
         auto file=root/"src/main.luau";std::vector<std::string> natives{"system/fs"};
         check(resolve(file,"@luauxtx/system/fs",natives).native=="system/fs","Explicit native precedence");
+        check(resolve(file,"@xtx/system/fs",natives).native=="system/fs","Short native prefix bypasses local files");
+        check(resolve(file,"@xtx/missing",natives).error.find("Unknown native")!=std::string::npos,"Unknown native alias");
         check(resolve(file,"system/fs",natives).path==resolveFile(root/"src/system/fs"),"Legacy local override");
         check(resolve(file,"scope/pkg",natives).path==resolveFile(root/"packages/scope/pkg/src/init.luau"),"Scoped package entry");
         check(!resolve(file,"missing",natives).error.empty(),"Missing package diagnostic");

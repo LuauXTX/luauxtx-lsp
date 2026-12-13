@@ -73,8 +73,8 @@ jobs:
       - uses: actions/checkout@v4
       - uses: actions/checkout@v4
         with:
-          repository: MINTILER-DEV/LuauXTX
-          ref: f42d4926cbd305fe9bc13c4b538e39d806ae5f66
+          repository: LuauXTX/LuauXTX
+          ref: b953260e07a6a89631fc0f849d7c82094dc45535
           path: runtime
           token: ${{ secrets.DEPENDENCIES_READ_TOKEN || github.token }}
       - run: python scripts/definitions.py --runtime runtime

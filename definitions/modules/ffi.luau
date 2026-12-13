@@ -1,0 +1,40 @@
+-- Native CLI only. Requires --allow-ffi. Libraries bypass the sandbox and can crash the runtime.
+export type Abi = "c" | "cdecl" | "system" | "stdcall" | "win64" | "sysv64"
+export type Scalar = "i8" | "u8" | "i16" | "u16" | "i32" | "u32" | "i64" | "u64" | "f32" | "f64" | "bool"
+export type Struct = { struct: {Scalar} }
+export type DataType = Scalar | "string" | "pointer" | Struct
+
+-- Callbacks are synchronous, same-thread and valid only during the native call.
+-- Separate shapes keep inline callback tables contextually typed with or without abi.
+export type Callback =
+    { callback: { args: {Scalar}, returns: Scalar | "void" } }
+    | { callback: { args: {Scalar}, returns: Scalar | "void", abi: Abi } }
+export type Signature = {
+    args: {DataType | Callback},
+    returns: DataType | "void",
+    abi: Abi?,
+}
+
+export type Memory = {
+    --- Read a binary string starting at a zero-based byte offset.
+    read: (self: Memory, offset: number, length: number) -> string,
+    --- Write bytes within the allocation at a zero-based byte offset.
+    write: (self: Memory, offset: number, bytes: string) -> (),
+    --- Release this allocation and invalidate pointers into it.
+    free: (self: Memory) -> (),
+}
+
+-- Argument and result types depend on the runtime signature and native export.
+export type BoundFunction = (...any) -> ...any
+export type Library = {
+    --- Bind an exported function. The signature must match its native ABI.
+    bind: (self: Library, name: string, signature: Signature) -> BoundFunction,
+}
+type FFI = {
+    --- Load a trusted native library. Requires --allow-ffi and bypasses the Luau sandbox.
+    load: (path: string) -> Library,
+    --- Allocate 1 byte to 64 MiB of zero-initialized native memory.
+    alloc: (byteCount: number) -> Memory,
+}
+local ffi: FFI = nil :: any
+return ffi

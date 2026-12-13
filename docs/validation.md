@@ -1,5 +1,20 @@
 # Validation record
 
+## 0.1.1
+
+The Windows x64 Release build passed CTest, all four stdio suites, the runtime
+source hash check, and 15 extension unit tests. All 29 declarations typechecked
+in both the build and the extracted server ZIP. The tests cover both native
+prefixes, FFI member completion, hover, signature help, invalid descriptors,
+and duplicate import suppression.
+
+VS Code 1.150.0 passed the extension tests in normal and Restricted Mode
+profiles. The normal profile also ran the LuauXTX and XTPKG process tests.
+A separate isolated installation of the VSIX verified navigation from
+`@xtx/ffi` to the bundled declaration.
+
+## 0.1.0 baseline
+
 Local checks used Windows 11 x64, MSVC 19.51, CMake 4.3.0-rc2, Python,
 Node 24 and an installed VS Code editor. The server is a Release executable
 using the static MSVC runtime. Runtime/API revisions are in dependencies.json;

@@ -2,7 +2,7 @@
   "name": "luauxtx",
   "displayName": "LuauXTX",
   "description": "Semantic Luau language tooling with native LuauXTX and XTPKG support",
-  "version": "0.1.0",
+  "version": "0.1.1",
   "publisher": "LuauXTX",
   "license": "MIT",
   "repository": {"type":"git","url":"https://github.com/LuauXTX/luauxtx-lsp"},

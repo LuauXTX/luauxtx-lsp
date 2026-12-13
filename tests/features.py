@@ -50,6 +50,26 @@ def main():
             items=request('completion',text,'gf',2)
             assert any(i['label']=='gfx' and '@luauxtx/gfx' in json.dumps(i.get('additionalTextEdits',[])) for i in items),items
             # Require-string suggestions must contain actual runtime spellings.
+            for prefix in ('@xtx/', '@luauxtx/'):
+                typed=prefix+'ff'
+                text=f'local module=require("{typed}")';change(text)
+                items=request('completion',text,typed,len(typed))
+                assert any(i['label']==prefix+'ffi' and i['textEdit']['newText']==prefix+'ffi' for i in items),items
+            text='ff';change(text)
+            items=request('completion',text,'ff',2)
+            assert any(i['label']=='ffi' and '@luauxtx/ffi' in json.dumps(i.get('additionalTextEdits',[])) for i in items),items
+            text='local native=require("@xtx/ffi")\nff';change(text)
+            items=request('completion',text,'\nff',3)
+            assert not any(i['label']=='ffi' and i.get('additionalTextEdits') for i in items),items
+            for expr,expected in [('native.',{'alloc','load'}),('native.alloc(4):',{'read','write','free'}),('native.load("example.dll"):',{'bind'})]:
+                text='local native=require("@xtx/ffi")\n'+expr;change(text)
+                items=request('completion',text,expr,len(expr))
+                assert expected <= {i['label'] for i in items},items
+            text='local ffi=require("@xtx/ffi")\nlocal lib=ffi.load("example.dll")\nlib:bind("add", {args={"i32","i32"},returns="i32"})';change(text)
+            hover=request('hover',text,'ffi.load',6)
+            assert '--allow-ffi' in json.dumps(hover),hover
+            signature=request('signatureHelp',text,'bind("add", ',12)
+            assert 'ffi.Signature' in signature['signatures'][0]['label'],signature
             text='local module=require("scope/w")';change(text)
             items=request('completion',text,'scope/w',7);assert any(i['label']=='scope/widget' for i in items),items
             (root/'sibling.luau').write_text('return 1')

@@ -26,9 +26,31 @@ local status:number=response.status
 local value:number=Promise.resolve(42):await()
 local task=require("@luauxtx/async/task")
 task.spawn(function(n:number) print(n) end,42)
+local ffi=require("@xtx/ffi")
+local canonical=require("@luauxtx/ffi")
+local lib:ffi.Library=canonical.load("./example.dll")
+local add=lib:bind("add",{args={"i32","i32"},returns="i32"})
+local sum:number=add(10,20)
+local memory:canonical.Memory=ffi.alloc(4)
+memory:write(0,"data")
+local bytes:string=memory:read(0,4)
+memory:free()
+local record:ffi.Struct={struct={"u8","f64","i16"}}
+local adjust=lib:bind("adjust",{args={record},returns=record,abi="c"})
+lib:bind("visit",{args={"pointer",{callback={args={},returns="void",abi="system"}}},returns="u8"})
+local twice=lib:bind("twice",{args={"i32",{callback={args={"i32"},returns="i32"}}},returns="i32"})
+twice(3,function(n:number) return n*2 end)
 '''
             client.open(main,text)
             diagnostics=client.request('textDocument/diagnostic',{'textDocument':{'uri':main.as_uri()}})
             assert not [i for i in diagnostics['items'] if i.get('severity')==1],diagnostics
+            invalid=['ffi.alloc("four")','memory:read(0,"four")','lib:bind("x",{args={"void"},returns="i32"})',
+                     'lib:bind("x",{args={},returns="invalid"})','lib:bind("x",{args={},returns="void",abi="invalid"})',
+                     'lib:bind("x",{args={{callback={args={"void"},returns="i32"}}},returns="void"})',
+                     'lib:bind("x",{args={{callback={args={},returns="void",abi="bad"}}},returns="void"})']
+            client.change(main,text+'\n'.join(invalid),2)
+            diagnostics=client.request('textDocument/diagnostic',{'textDocument':{'uri':main.as_uri()}})
+            errors={i['range']['start']['line'] for i in diagnostics['items'] if i.get('severity')==1}
+            assert set(range(text.count('\n'),text.count('\n')+len(invalid))) <= errors,diagnostics
             print(f'{len(paths)} native declarations and native globals typechecked successfully')
 if __name__=='__main__':main()

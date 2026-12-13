@@ -80,8 +80,9 @@ static fs::path entry(const fs::path& packages,const nlohmann::json& record) {
 }
 Resolution resolve(const fs::path& importer,const std::string& specifier,const std::vector<std::string>& natives) {
     try {
-        if(specifier.rfind("@luauxtx/",0)==0) {
-            auto name=specifier.substr(9);
+        for(const auto* prefix:nativePrefixes) {
+            if(specifier.rfind(prefix,0)!=0)continue;
+            auto name=specifier.substr(std::char_traits<char>::length(prefix));
             if(std::find(natives.begin(),natives.end(),name)!=natives.end())return {std::nullopt,name,{}};
             return {std::nullopt,{},"Unknown native LuauXTX module: "+specifier};
         }

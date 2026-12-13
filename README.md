@@ -8,8 +8,8 @@ static analysis without starting LuauXTX or XTPKG.
 ## Install
 
 Install the VSIX for your OS/architecture using **Extensions: Install from VSIX**
-or `code --install-extension luauxtx-0.1.0-win32-x64.vsix`. The executable,
-28 native-module declarations and language client ship together; no server
+or `code --install-extension luauxtx-0.1.1-win32-x64.vsix`. The executable,
+29 native-module declarations and language client ship together; no server
 download or runtime installation is needed for analysis.
 
 Build targets are Windows x64, Linux x64, macOS x64 and macOS arm64. The local
@@ -43,10 +43,31 @@ local font = gfx.loadFont(nil, 16)
 local width, height = gfx.measureText(source, font)
 ```
 
-Native names are taken from LuauXTX's `lib/` inventory. Explicit `@luauxtx/`
-always selects a native module. Legacy `system/fs` first checks the importer's
+Native names come from LuauXTX's `lib/` inventory. Both `@xtx/` and `@luauxtx/`
+resolve to the same built-in declarations. Require-string completion supports
+both spellings. Auto-imports use `@luauxtx/` and recognize existing aliases.
+Legacy `system/fs` first checks the importer's
 relative file, matching the runtime. `process`, `Promise`, `task`, `fs` and `http`
 globals are typed too. Native declarations are parsed, never executed.
+
+### Native FFI
+
+```luau
+--!strict
+local ffi = require("@xtx/ffi")
+local lib = ffi.load("./example.dll")
+local add = lib:bind("add", { args = { "i32", "i32" }, returns = "i32" })
+local result: number = add(10, 20)
+```
+
+The server checks signature descriptors, callback and struct declarations,
+and managed memory methods. Bound functions have dynamic arguments and results.
+In strict mode, annotate callback parameters, for example `function(n: number) return n * 2 end`.
+The server never loads libraries or inspects native exports. Running the script
+requires `luauxtx --allow-ffi script.luau` in a terminal. Run Current File
+leaves FFI disabled. **Native libraries bypass the Luau sandbox and can crash
+the runtime.** See the [runtime FFI guide](https://github.com/LuauXTX/LuauXTX/blob/main/docs/ffi.md)
+for ABI availability, memory ownership and callback limits.
 
 ## XTPKG projects
 
@@ -178,5 +199,5 @@ on individual native members, a broader code-action test corpus and better types
 in dynamic third-party packages. This server cannot infer an accurate API from
 arbitrary runtime metaprogramming without package-side annotations. The native
 CLI currently reports the upstream engine version (1.70.1); extension/distribution
-version metadata is 0.1.0. Release workflows prepare drafts; no publishing happens
+version metadata is 0.1.1. Release workflows prepare drafts; no publishing happens
 during development or normal installation.

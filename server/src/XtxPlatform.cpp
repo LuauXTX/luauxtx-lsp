@@ -117,7 +117,7 @@ Platform::Platform(WorkspaceFileResolver* resolver,WorkspaceFolder* folder):LSPP
         if(ec)break;
         if(i->is_regular_file()&&i->path().extension()==".luau") {
             auto relative=fs::relative(i->path(),root);relative.replace_extension();natives.push_back(relative.generic_u8string());
-            nativePaths[canonicalPath(i->path())]="@luauxtx/"+relative.generic_u8string();
+            nativePaths[canonicalPath(i->path())]=nativePrefixes[0]+relative.generic_u8string();
         }
     }
     std::sort(natives.begin(),natives.end());
@@ -171,7 +171,8 @@ void Platform::handleCompletion(const TextDocument& document,const Luau::SourceM
         }
     }
     for(const auto& [name,_]:installedPackages(fs::u8path(source.name)))names.push_back(name);
-    for(const auto& name:natives)names.push_back("@luauxtx/"+name);
+    for(const auto& name:natives)
+        for(const auto* spelling:nativePrefixes)names.push_back(spelling+name);
     std::unordered_set<std::string> existing;for(const auto& item:items)existing.insert(item.label);
     for(const auto& name:names)if(name.rfind(prefix,0)==0&&!existing.count(name)) {
         lsp::CompletionItem item;item.label=name;item.kind=lsp::CompletionItemKind::Module;

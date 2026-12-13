@@ -12,7 +12,8 @@ def git(*args, cwd=ROOT):
 
 if not target.exists():
     target.parent.mkdir(exist_ok=True)
-    git("clone", "--no-checkout", dependency["repository"], target)
+    # A no-checkout clone reports every tracked file as deleted to the safety check below.
+    git("clone", dependency["repository"], target)
 if git("rev-parse", "HEAD", cwd=target) != dependency["revision"]:
     if git("status", "--porcelain", cwd=target):
         raise SystemExit("Analysis engine has local changes; refusing to replace it")

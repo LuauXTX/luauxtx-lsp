@@ -37,12 +37,22 @@ def main():
         assert (extension/'node_modules/vscode-languageclient/lib/node/main.js').is_file()
         candidates=list((extension/'bin').glob('*/luauxtx-lsp*'));servers=[path for path in candidates if path.is_file()]
         assert len(servers)==1,servers;server=servers[0];server.chmod(0o755)
-        assert len(list((server.parent/'definitions/modules').rglob('*.luau')))==28
-        project=root/'project';project.mkdir();main=project/'main.luau';text='local fs=require("@luauxtx/system/fs")\nlocal text:string=fs.readSync("file")\nreturn text';main.write_text(text)
+        modules=server.parent/'definitions/modules'
+        source=Path(__file__).resolve().parents[1]/'definitions/modules'
+        assert {p.relative_to(modules) for p in modules.rglob('*.luau')} == {
+            p.relative_to(source) for p in source.rglob('*.luau')}
+        project=root/'project';project.mkdir();main=project/'main.luau'
+        text='''local ffi=require("@xtx/ffi")
+local bytes=ffi.alloc(4)
+local fs=require("@luauxtx/system/fs")
+local content:string=fs.readSync("file")
+return bytes:read(0,4),content'''
+        main.write_text(text)
         with Client(server,project,{'index':{'enabled':False}}) as c:
             c.open(main,text)
             result=c.request('textDocument/diagnostic',{'textDocument':{'uri':main.as_uri()}});assert not [i for i in result['items'] if i.get('severity')==1],result
-            definition=c.request('textDocument/definition',{'textDocument':{'uri':main.as_uri()},'position':{'line':1,'character':23}})
+            definition=c.request('textDocument/definition',{'textDocument':{'uri':main.as_uri()},'position':{'line':1,'character':18}})
+            assert 'ffi.luau' in json.dumps(definition),definition
             assert unquote(root.as_uri()).lower() in unquote(json.dumps(definition)).lower(),definition
         print('Distributed native binary, adjacent API definitions, client dependencies and native navigation passed')
 if __name__=='__main__':main()

@@ -7,6 +7,8 @@
 
 namespace xtx {
 namespace fs = std::filesystem;
+// First spelling is canonical for auto-imports. Both map to the same definition.
+inline constexpr const char* nativePrefixes[] = {"@luauxtx/", "@xtx/"};
 struct Resolution { std::optional<fs::path> path; std::string native; std::string error; };
 bool validPackageName(const std::string& name);
 bool safeMapPath(const std::string& path);
