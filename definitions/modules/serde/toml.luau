@@ -1,2 +1,5 @@
-local toml:{encode:(value:{[any]:any},prefix:string?)->string,decode:(text:string)->{[any]:any}}=nil::any
+local toml: {
+    encode: (value: {[string]: any}, prefix: string?) -> string,
+    decode: (text: string) -> {[string]: any},
+} = nil :: any
 return toml

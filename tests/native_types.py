@@ -27,6 +27,18 @@ local status:number=response.status
 local value:number=Promise.resolve(42):await()
 local task=require("@luauxtx/async/task")
 task.spawn(function(n:number) print(n) end,42)
+local path=require("@xtx/system/path")
+local absolute:string=path.absolute("src/main.luau")
+local rel:string=path.relative("src",absolute)
+local parts:{string}=path.parts(path.normalize(rel))
+local json=require("@luauxtx/serde/json")
+local obj=json.emptyObject()
+obj.child=json.null
+local formatted:string=json.pretty(obj)
+local valid:boolean=json.object(json.decode(formatted,1024))
+local array:boolean=json.isArray(json.decode("[]"))
+local yaml=require("@xtx/serde/yaml")
+local shared:boolean=yaml.null==json.null
 local ffi=require("@xtx/ffi")
 local canonical=require("@luauxtx/ffi")
 local lib:ffi.Library=canonical.load("./example.dll")
@@ -52,6 +64,7 @@ bulk:bind("store","(pointer, u8) -> void")
             diagnostics=client.request('textDocument/diagnostic',{'textDocument':{'uri':main.as_uri()}})
             assert not [i for i in diagnostics['items'] if i.get('severity')==1],diagnostics
             invalid=['ffi.alloc("four")','memory:read(0,"four")','lib:bind("x",42)','ffi.load("example.dll",42)',
+                     'path.absolute(false)','path.relative("src",42)','path.parts({})','json.decode("{}",false)',
                      'local bad:ffi.Bindings={add=42}',
                      'lib:bind("x",{args={"void"},returns="i32"})',
                      'lib:bind("x",{args={},returns="invalid"})','lib:bind("x",{args={},returns="void",abi="invalid"})',

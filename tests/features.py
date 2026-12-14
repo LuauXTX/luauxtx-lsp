@@ -70,6 +70,14 @@ def main():
             assert '--allow-ffi' in json.dumps(hover),hover
             signature=request('signatureHelp',text,'bind("add", ',12)
             assert 'ffi.Signature' in json.dumps(signature) and 'string' in json.dumps(signature),signature
+            for module,expected in [('system/path',{'absolute','relative','parts','normalize','join'}),
+                                    ('serde/json',{'null','pretty','decode','encode','emptyObject','object','isArray'})]:
+                text=f'local api=require("@xtx/{module}")\napi.';change(text)
+                items=request('completion',text,'api.',4)
+                assert expected <= {i['label'] for i in items},items
+            text='local path=require("@luauxtx/system/path")\npath.relative("src", "src/main.luau")';change(text)
+            signature=request('signatureHelp',text,'relative("src", ',16)
+            assert len(signature['signatures'][0]['parameters'])==2,signature
             text='local module=require("scope/w")';change(text)
             items=request('completion',text,'scope/w',7);assert any(i['label']=='scope/widget' for i in items),items
             (root/'sibling.luau').write_text('return 1')

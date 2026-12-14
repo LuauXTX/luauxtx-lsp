@@ -1,5 +1,16 @@
 # Validation record
 
+## 0.1.3
+
+The Windows x64 Release build passed CTest, the four stdio suites, source
+hash validation and all 16 extension unit tests. All 29 native declarations
+typechecked in the build and the extracted server ZIP. The regressions
+cover path and JSON completions, relative path signature help, valid and
+invalid calls, and the shared JSON/YAML null sentinel.
+
+The packaged VSIX installed and resolved definitions in an isolated VS Code
+profile. Normal and Restricted Mode editor integration tests passed.
+
 ## 0.1.2
 
 The Windows x64 Release build passed CTest, all four stdio suites, the runtime

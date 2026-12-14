@@ -8,7 +8,7 @@ static analysis without starting LuauXTX or XTPKG.
 ## Install
 
 Install the VSIX for your OS/architecture using **Extensions: Install from VSIX**
-or `code --install-extension luauxtx-0.1.2-win32-x64.vsix`. The executable,
+or `code --install-extension luauxtx-0.1.3-win32-x64.vsix`. The executable,
 29 native-module declarations and language client ship together; no server
 download or runtime installation is needed for analysis.
 
@@ -49,6 +49,24 @@ both spellings. Auto-imports use `@luauxtx/` and recognize existing aliases.
 Legacy `system/fs` first checks the importer's
 relative file, matching the runtime. `process`, `Promise`, `task`, `fs` and `http`
 globals are typed too. Native declarations are parsed, never executed.
+
+### Paths and serialization
+
+Both module prefixes provide signature help and completion for the path
+and JSON APIs. The path functions are synchronous. JSON null values use
+`json.null`, including inside arrays. YAML shares this sentinel.
+
+```luau
+--!strict
+local path = require("@xtx/system/path")
+local json = require("@luauxtx/serde/json")
+local file: string = path.absolute("src/main.luau")
+local parts: {string} = path.parts(path.relative(".", file))
+local record = json.emptyObject()
+record.parts = parts
+record.archive = json.null
+print(json.pretty(record))
+```
 
 ### Native FFI
 
@@ -203,5 +221,5 @@ on individual native members, a broader code-action test corpus and better types
 in dynamic third-party packages. This server cannot infer an accurate API from
 arbitrary runtime metaprogramming without package-side annotations. The native
 CLI currently reports the upstream engine version (1.70.1); extension/distribution
-version metadata is 0.1.2. Release workflows prepare drafts; no publishing happens
+version metadata is 0.1.3. Release workflows prepare drafts; no publishing happens
 during development or normal installation.

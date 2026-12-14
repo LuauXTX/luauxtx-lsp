@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.1.3
+
+- Complete and typecheck `path.absolute`, `path.relative` and `path.parts` under both module prefixes.
+- Add JSON formatting, byte limits, shape checks, explicit empty objects and the shared JSON/YAML null sentinel.
+
 ## 0.1.2
 
 - Support string signatures and bulk library bindings alongside FFI table descriptors.
