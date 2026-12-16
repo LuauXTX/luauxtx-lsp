@@ -74,7 +74,7 @@ jobs:
       - uses: actions/checkout@v4
         with:
           repository: LuauXTX/LuauXTX
-          ref: f740c05bf00c78382bd789c4bc913552bf0e3f9a
+          ref: 27bbeee89f15a7a28afeed74566854fdff8a107f
           path: runtime
           token: ${{ secrets.DEPENDENCIES_READ_TOKEN || github.token }}
       - run: python scripts/definitions.py --runtime runtime

@@ -1,5 +1,17 @@
 # Validation record
 
+## 0.1.4
+
+The Windows x64 build passed CTest, the four stdio suites, the runtime
+source hash check and all 16 extension unit tests. All 30 declarations
+typechecked against the build and the extracted standalone ZIP. New
+checks exercise filesystem metadata overloads, structured error callbacks,
+safe write and rename options, UTF-16 buffers and invalid arguments.
+
+The packaged VSIX installed in an isolated profile and resolved both
+the filesystem and UTF-16 APIs. VS Code 1.151.0 passed the editor
+integration suites in normal and Restricted Mode.
+
 ## 0.1.3
 
 The Windows x64 Release build passed CTest, the four stdio suites, source

@@ -30,6 +30,19 @@ task.spawn(function(n:number) print(n) end,42)
 local path=require("@xtx/system/path")
 local absolute:string=path.absolute("src/main.luau")
 local rel:string=path.relative("src",absolute)
+local files=require("@xtx/system/fs")
+local wide=require("@luauxtx/serde/utf16")
+local encoded:buffer=wide.encode("Hi",{endian="big",bom=true,nullTerminated=true})
+local decoded:string=wide.decode(encoded,{bom=true,nullTerminated=true})
+local entries:{files.DirEntry}=files.readDir(".",{metadata=true,followSymlinks=false}):await()
+local names:{string}=fs.readDir("."):await()
+local entryName:string=entries[1].name
+local modified:number?=files.lstat("a"):await().modifiedAt
+local link:boolean=fs.stat("a",{followSymlinks=false}):await().isSymlink
+local real:string=files.realpath("."):await()
+local safe:boolean=fs.checkPath(".",{recursive=true,rejectReparsePoints=true}):await()
+files.write("path",encoded,{overwrite=false,atomic=true}):await()
+files.rename("old","new",{overwrite=false}):catch(function(e:files.FileError) print(e.code) end)
 local parts:{string}=path.parts(path.normalize(rel))
 local json=require("@luauxtx/serde/json")
 local obj=json.emptyObject()
@@ -64,6 +77,8 @@ bulk:bind("store","(pointer, u8) -> void")
             diagnostics=client.request('textDocument/diagnostic',{'textDocument':{'uri':main.as_uri()}})
             assert not [i for i in diagnostics['items'] if i.get('severity')==1],diagnostics
             invalid=['ffi.alloc("four")','memory:read(0,"four")','lib:bind("x",42)','ffi.load("example.dll",42)',
+                     'wide.encode("X",{endian="invalid"})','wide.decode("bytes")','files.write("path",false)',
+                     'fs.checkPath(".",{recursive="yes"})','files.rename("a","b",{overwrite=1})',
                      'path.absolute(false)','path.relative("src",42)','path.parts({})','json.decode("{}",false)',
                      'local bad:ffi.Bindings={add=42}',
                      'lib:bind("x",{args={"void"},returns="i32"})',

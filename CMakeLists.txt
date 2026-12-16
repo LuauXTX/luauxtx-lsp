@@ -1,5 +1,5 @@
 cmake_minimum_required(VERSION 3.24)
-project(LuauXTX.LSP VERSION 0.1.3 LANGUAGES CXX)
+project(LuauXTX.LSP VERSION 0.1.4 LANGUAGES CXX)
 find_package(Python3 REQUIRED COMPONENTS Interpreter)
 set(XTX_ENGINE "${CMAKE_SOURCE_DIR}/local/upstream" CACHE PATH "Pinned luau-lsp source")
 if(NOT EXISTS "${XTX_ENGINE}/luau/CMakeLists.txt")

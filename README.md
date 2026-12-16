@@ -8,8 +8,8 @@ static analysis without starting LuauXTX or XTPKG.
 ## Install
 
 Install the VSIX for your OS/architecture using **Extensions: Install from VSIX**
-or `code --install-extension luauxtx-0.1.3-win32-x64.vsix`. The executable,
-29 native-module declarations and language client ship together; no server
+or `code --install-extension luauxtx-0.1.4-win32-x64.vsix`. The executable,
+30 native-module declarations and language client ship together; no server
 download or runtime installation is needed for analysis.
 
 Build targets are Windows x64, Linux x64, macOS x64 and macOS arm64. The local
@@ -49,6 +49,23 @@ both spellings. Auto-imports use `@luauxtx/` and recognize existing aliases.
 Legacy `system/fs` first checks the importer's
 relative file, matching the runtime. `process`, `Promise`, `task`, `fs` and `http`
 globals are typed too. Native declarations are parsed, never executed.
+
+### Filesystem and UTF-16
+
+The filesystem declarations distinguish name listings from metadata listings.
+Both module aliases and the global `fs` expose the same overloads.
+
+```luau
+--!strict
+local fs = require("@xtx/system/fs")
+local utf16 = require("@luauxtx/serde/utf16")
+local entries = fs.readDir(".", {metadata = true, followSymlinks = false}):await()
+for _, entry in ipairs(entries) do
+    print(entry.name, entry.size, entry.isReparsePoint)
+end
+local bytes: buffer = utf16.encode("Hello", {endian = "little", nullTerminated = true})
+fs.write("hello.bin", bytes, {atomic = true, overwrite = false}):await()
+```
 
 ### Paths and serialization
 
@@ -221,5 +238,5 @@ on individual native members, a broader code-action test corpus and better types
 in dynamic third-party packages. This server cannot infer an accurate API from
 arbitrary runtime metaprogramming without package-side annotations. The native
 CLI currently reports the upstream engine version (1.70.1); extension/distribution
-version metadata is 0.1.3. Release workflows prepare drafts; no publishing happens
+version metadata is 0.1.4. Release workflows prepare drafts; no publishing happens
 during development or normal installation.

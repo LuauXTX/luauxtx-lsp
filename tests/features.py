@@ -71,6 +71,8 @@ def main():
             signature=request('signatureHelp',text,'bind("add", ',12)
             assert 'ffi.Signature' in json.dumps(signature) and 'string' in json.dumps(signature),signature
             for module,expected in [('system/path',{'absolute','relative','parts','normalize','join'}),
+                                    ('system/fs',{'checkPath','lstat','realpath','readDir','stat','rename','write'}),
+                                    ('serde/utf16',{'encode','decode'}),
                                     ('serde/json',{'null','pretty','decode','encode','emptyObject','object','isArray'})]:
                 text=f'local api=require("@xtx/{module}")\napi.';change(text)
                 items=request('completion',text,'api.',4)

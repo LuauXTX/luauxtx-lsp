@@ -26,6 +26,12 @@ def main():
             cli=a.editor.resolve().parent/'resources/app/out/cli.js'
             if not cli.is_file():
                 candidates=list(a.editor.resolve().parent.glob('*/resources/app/out/cli.js'))
+                # During a staged Windows update both builds can be present.
+                # Use the same version as the installed launcher without running it.
+                launcher=a.editor.resolve().parent/'bin/code.cmd'
+                if len(candidates)>1 and launcher.is_file():
+                    command=launcher.read_text(encoding='utf8').replace('\\','/')
+                    candidates=[p for p in candidates if '../'+p.relative_to(launcher.parent.parent).as_posix() in command]
                 if len(candidates)!=1:raise AssertionError('Cannot locate installed VS Code CLI entrypoint')
                 cli=candidates[0]
             result=subprocess.run([str(a.editor.resolve()),str(cli),'--install-extension',str(a.vsix.resolve()),'--force','--user-data-dir',str(root/'profile'),'--extensions-dir',str(root/'extensions')],env=env,capture_output=True,text=True,encoding='utf8',errors='replace',timeout=90)
@@ -45,6 +51,10 @@ def main():
         text='''local ffi=require("@xtx/ffi")
 local bytes=ffi.alloc(4)
 local fs=require("@luauxtx/system/fs")
+local utf16=require("@xtx/serde/utf16")
+local encoded:buffer=utf16.encode("sample",{bom=true})
+local entries=fs.readDir(".",{metadata=true,followSymlinks=false}):await()
+local linked:boolean=entries[1].isReparsePoint
 local content:string=fs.readSync("file")
 return bytes:read(0,4),content'''
         main.write_text(text)

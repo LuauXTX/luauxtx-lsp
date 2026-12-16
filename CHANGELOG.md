@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.1.4
+
+- Add typed filesystem errors, timestamps, metadata listings, path checks and safe write and rename options.
+- Add UTF-16 buffer conversion under both native module prefixes.
+
 ## 0.1.3
 
 - Complete and typecheck `path.absolute`, `path.relative` and `path.parts` under both module prefixes.

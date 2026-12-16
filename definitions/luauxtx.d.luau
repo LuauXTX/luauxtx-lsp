@@ -26,20 +26,43 @@ type XtxTask = {
     delay:<T...>(seconds:number,callback:(T...)->(),T...)->thread,
 }
 -- Filesystem API declarations. These files are parsed, never executed.
+type XtxFileError = {code: string, osCode: number?, message: string, operation: string, path: string}
 type XtxFsPromise<T...> = {
     await: (self:XtxFsPromise<T...>)->T...,
-    andThen: <U...>(self:XtxFsPromise<T...>,fulfilled:((T...)->U...)?,rejected:((any)->U...)?)->XtxFsPromise<U...>,
-    catch: <U...>(self:XtxFsPromise<T...>,rejected:(any)->U...)->XtxFsPromise<U...>,
+    andThen: <U...>(self:XtxFsPromise<T...>,fulfilled:((T...)->U...)?,rejected:((XtxFileError)->U...)?)->XtxFsPromise<U...>,
+    catch: <U...>(self:XtxFsPromise<T...>,rejected:(XtxFileError)->U...)->XtxFsPromise<U...>,
 }
-type XtxStat = {isFile: boolean, isDirectory: boolean, size: number}
+type XtxStat = {
+    isFile: boolean, isDirectory: boolean, isSymlink: boolean, isReparsePoint: boolean, size: number,
+    createdAt: number?, modifiedAt: number?, accessedAt: number?,
+}
+type XtxDirEntry = XtxStat & {name: string}
+type XtxWriteOptions = {overwrite: boolean?, atomic: boolean?}
+type XtxCheckOptions = {
+    rejectSymlinks: boolean?, rejectReparsePoints: boolean?, allowMissing: boolean?, recursive: boolean?,
+}
 type XtxFileSystem = {
-    read: (path: string) -> XtxFsPromise<string>, write: (path: string, contents: string) -> XtxFsPromise<nil>,
-    readSync: (path: string) -> string, writeSync: (path: string, contents: string) -> (), exists: (path: string) -> boolean,
+    read: (path: string) -> XtxFsPromise<string>,
+    --- Write raw bytes. Atomic mode stages next to the destination. Set overwrite=false for exclusive creation.
+    write: (path: string, contents: string | buffer, options: XtxWriteOptions?) -> XtxFsPromise<nil>,
+    readSync: (path: string) -> string, writeSync: (path: string, contents: string | buffer) -> (), exists: (path: string) -> boolean,
     mkdir: (path: string, recursive: boolean?) -> XtxFsPromise<nil>,
     copy: (source: string, destination: string, recursive: boolean?) -> XtxFsPromise<nil>,
     remove: (path: string, recursive: boolean?) -> XtxFsPromise<nil>,
-    rename: (source: string, destination: string) -> XtxFsPromise<nil>, symlink: (target: string, path: string) -> XtxFsPromise<nil>,
-    readDir: (path: string) -> XtxFsPromise<{string}>, stat: (path: string) -> XtxFsPromise<XtxStat>,
+    --- Set overwrite=false to atomically refuse an existing destination on the same filesystem.
+    rename: (source: string, destination: string, options: {overwrite: boolean?}?) -> XtxFsPromise<nil>,
+    symlink: (target: string, path: string) -> XtxFsPromise<nil>,
+    --- Names by default. Set metadata=true for one record per child.
+    readDir: ((path: string, options: {read metadata: true, read followSymlinks: boolean?}) -> XtxFsPromise<{XtxDirEntry}>)
+        & ((path: string, options: {read metadata: false?, read followSymlinks: boolean?}?) -> XtxFsPromise<{string}>)
+        & ((path: string, options: {read metadata: boolean?, read followSymlinks: boolean?}) -> XtxFsPromise<{string} | {XtxDirEntry}>),
+    stat: (path: string, options: {followSymlinks: boolean?}?) -> XtxFsPromise<XtxStat>,
+    --- Inspect the final entry without following a symlink.
+    lstat: (path: string) -> XtxFsPromise<XtxStat>,
+    --- Inspect each component. Returns false for allowed missing entries. Later operations can still race.
+    checkPath: (path: string, options: XtxCheckOptions?) -> XtxFsPromise<boolean>,
+    --- Resolve an existing path through links using the native filesystem.
+    realpath: (path: string) -> XtxFsPromise<string>,
 }
 type XtxResponse = {status:number,ok:boolean,body:string,text:(self:XtxResponse)->string}
 declare Promise: XtxPromiseConstructor
