@@ -19,6 +19,72 @@ def patch(name, replacements):
     if not destination.exists() or destination.read_text(encoding="utf-8") != text:
         destination.write_text(text, encoding="utf-8", newline="\n")
 
+patch("luau/Analysis/src/ConstraintGenerator.cpp", [
+    ('if (i == 0 && matchAssert(*call))', '''// Contextualize the comparator from the already checked array.
+            // Keep the ordinary call constraints, annotations and return checks.
+            if (i == 1 && args.size() == 1 && arg->is<AstExprFunction>() && !call->self)
+            {
+                auto* member = call->func->as<AstExprIndexName>();
+                auto* base = member ? member->expr->as<AstExprGlobal>() : nullptr;
+                auto* array = get<TableType>(follow(args.front()));
+                // An annotated local can still be blocked until constraints
+                // solve. Its declared type is available during generation.
+                if (!array)
+                    if (auto* local = exprArgs[0]->as<AstExprLocal>(); local && local->local->annotation)
+                        if (auto* declared = module->astResolvedTypes.find(local->local->annotation))
+                            array = get<TableType>(follow(*declared));
+                if (base && base->name == "table" && member->index == "sort" && array && array->indexer)
+                {
+                    TypeId element = array->indexer->indexResultType;
+                    expectedType = arena->addType(FunctionType{arena->addTypePack({element, element}),
+                        arena->addTypePack({builtinTypes->booleanType})});
+                }
+            }
+            if (i == 0 && matchAssert(*call))'''),
+])
+patch("luau/Analysis/include/Luau/FileResolver.h", [
+    ('    bool optional = false;', '''    bool optional = false;
+    bool dynamic = false;
+    std::vector<ModuleName> alternatives = {};'''),
+])
+patch("luau/Analysis/src/RequireTracer.cpp", [
+    ('#include "Luau/RequireTracer.h"', '#include "Luau/RequireTracer.h"\n#include "PathAnalysis.hpp"'),
+    ('    tracer.process(limits);', '''    tracer.process(limits);
+    xtx::tracePaths(root, fileResolver, currentModuleName, limits, tracer.requireCalls, result);'''),
+])
+patch("luau/Analysis/src/BuiltinDefinitions.cpp", [
+    ('        return WithPredicate<TypePackId>{arena.addTypePack({typechecker.checkRequire(scope, *moduleInfo, expr.location)})};',
+     '''    {
+        if (moduleInfo->dynamic)
+            return WithPredicate<TypePackId>{arena.addTypePack({typechecker.anyType})};
+        if (!moduleInfo->alternatives.empty())
+        {
+            std::vector<TypeId> types;
+            for (const auto& name : moduleInfo->alternatives)
+                types.push_back(typechecker.checkRequire(scope, ModuleInfo{name}, expr.location));
+            return WithPredicate<TypePackId>{arena.addTypePack({arena.addType(UnionType{std::move(types)})})};
+        }
+        return WithPredicate<TypePackId>{arena.addTypePack({typechecker.checkRequire(scope, *moduleInfo, expr.location)})};
+    }'''),
+    ('''        TypeId moduleType = FFlag::LuauCyclicRequireTypeInference
+                                ? context.solver->resolveModule(*moduleInfo, context.callSite->location, *context.constraint->moduleName)
+                                : context.solver->DEPRECATED_resolveModule(*moduleInfo, context.callSite->location);''',
+     '''        auto resolve = [&](const ModuleInfo& info) {
+            return FFlag::LuauCyclicRequireTypeInference
+                ? context.solver->resolveModule(info, context.callSite->location, *context.constraint->moduleName)
+                : context.solver->DEPRECATED_resolveModule(info, context.callSite->location);
+        };
+        TypeId moduleType = context.solver->builtinTypes->anyType;
+        if (!moduleInfo->alternatives.empty())
+        {
+            std::vector<TypeId> types;
+            for (const auto& name : moduleInfo->alternatives)
+                types.push_back(resolve(ModuleInfo{name}));
+            moduleType = context.solver->arena->addType(UnionType{std::move(types)});
+        }
+        else if (!moduleInfo->dynamic)
+            moduleType = resolve(*moduleInfo);'''),
+])
 patch("src/platform/LSPPlatform.cpp", [
     ('#include "Platform/LSPPlatform.hpp"', '#include "Platform/LSPPlatform.hpp"\n#include "XtxPlatform.hpp"'),
     ('if (config.types.roblox && config.platform.type == LSPPlatformConfig::Roblox)', 'if (false)'),
@@ -70,7 +136,13 @@ patch("src/platform/StringRequireAutoImporter.cpp", [
     ('if (isInitLuauFile(from))', 'if (false) // LuauXTX resolves init files from their own directory'),
 ])
 patch("src/LanguageServer.cpp", [
-    ('#include "LSP/LanguageServer.hpp"', '#include "LSP/LanguageServer.hpp"\n#include "XtxPlatform.hpp"'),
+    ('    messages.pop();','    messages.pop();\n    xtx::beginAnalysisPass();'),
+    ('#include "LSP/LanguageServer.hpp"', '#include "LSP/LanguageServer.hpp"\n#include "XtxPlatform.hpp"\n#include "PathAnalysis.hpp"'),
+    ('messages.push(std::move(msg));', '''if (msg.method == "textDocument/didChange" || msg.method == "textDocument/didClose" ||
+                            msg.method == "workspace/didChangeConfiguration" || msg.method == "workspace/didChangeWatchedFiles" ||
+                            msg.method == "textDocument/completion" || msg.method == "textDocument/hover")
+                            xtx::cancelEvaluation();
+                        messages.push(std::move(msg));'''),
     ('Response response;\n\n    if (method', '''if (method == "textDocument/rename" || method == "textDocument/references" || method == "textDocument/prepareRename") {
         ASSERT_PARAMS(baseParams, "navigation")
         auto folder = findWorkspace(baseParams->at("textDocument").at("uri").get<Uri>());
@@ -152,8 +224,38 @@ patch('src/JsonRpc.cpp', [(original[begin:end], '''    unsigned int contentLengt
 patch("src/include/LSP/ClientConfiguration.hpp", [
     ('bool enableFragmentAutocomplete = true;', 'bool enableFragmentAutocomplete = false;'),
     ('bool autocompleteEnd = false;\n    std::vector<std::string> ignoreGlobs',
-     'bool autocompleteEnd = false;\n    std::string xtxAnalysisMode = "strict";\n    std::vector<std::string> ignoreGlobs'),
-    ('index, fflags, bytecode, format, plugins);', 'index, fflags, bytecode, format, plugins, xtxAnalysisMode);'),
+     'bool autocompleteEnd = false;\n    std::string xtxAnalysisMode = "strict";\n    nlohmann::json xtxEvaluation = nlohmann::json::object();\n    std::vector<std::string> ignoreGlobs'),
+    ('index, fflags, bytecode, format, plugins);', 'index, fflags, bytecode, format, plugins, xtxAnalysisMode, xtxEvaluation);'),
+])
+patch("src/operations/GotoDefinition.cpp", [
+    ('''        if (ancestry.size() >= 2)
+        {
+            if (auto call = ancestry[ancestry.size() - 2]->as<Luau::AstExprCall>(); call && types::matchRequire(*call))
+            {
+                if (auto moduleInfo = frontend.moduleResolver.resolveModuleInfo(moduleName, *call))
+                {
+                    if (auto uri = platform->resolveToRealPath(moduleInfo->name))
+                    {
+                        result.emplace_back(lsp::Location{*uri, lsp::Range{{0, 0}, {0, 0}}});
+                    }
+                }
+            }
+        }''', '''        for (auto it = ancestry.rbegin(); it != ancestry.rend(); ++it)
+        {
+            auto* call = (*it)->as<Luau::AstExprCall>();
+            if (!call || !types::matchRequire(*call)) continue;
+            if (auto info = frontend.moduleResolver.resolveModuleInfo(moduleName, *call))
+            {
+                auto add = [&](const Luau::ModuleName& target) {
+                    if (!target.empty())
+                        if (auto uri = platform->resolveToRealPath(target))
+                            result.emplace_back(lsp::Location{*uri, lsp::Range{{0, 0}, {0, 0}}});
+                };
+                add(info->name);
+                for (const auto& target : info->alternatives) add(target);
+            }
+            break;
+        }'''),
 ])
 patch("src/operations/Rename.cpp", [
     ('#include "LSP/Workspace.hpp"', '#include "LSP/Workspace.hpp"\n#include "ModuleResolver.hpp"'),

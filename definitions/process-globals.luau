@@ -1,6 +1,14 @@
 -- Authoritative globals: LuauXTX src/native.rs at the revision in dependencies.json.
 type XtxProcessOptions = {cwd: string?, env: {[string]: string}?}
+type XtxBundle = {
+    entrypoint:string, metadata:{[string]:string}, profile:string, jit:string, shared:boolean,
+    exists:(name:string)->boolean, read:(name:string)->string, list:()->{string},
+    extract:(name:string,outputPath:string,options:{overwrite:boolean?,sha256:string?}?)->XtxPromise<()>,
+}
 type XtxProcess = {
+    executable:string, executableDir:string, bundle:XtxBundle?, readLine:()->string?,
+    isElevated:()->boolean,
+    elevate:(options:{executable:string,args:{string}?,wait:boolean?})->XtxPromise<{pid:number,code:number?}>,
     argv: {string}, cwd: () -> string, getenv: (name: string) -> string?,
     chdir: (path: string) -> (), exit: (code: number?) -> never,
     spawn: (command: string, arguments: {string}?, options: XtxProcessOptions?) -> number,

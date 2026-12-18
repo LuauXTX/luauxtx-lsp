@@ -1,5 +1,5 @@
 cmake_minimum_required(VERSION 3.24)
-project(LuauXTX.LSP VERSION 0.1.4 LANGUAGES CXX)
+project(LuauXTX.LSP VERSION 0.2.0 LANGUAGES CXX)
 find_package(Python3 REQUIRED COMPONENTS Interpreter)
 set(XTX_ENGINE "${CMAKE_SOURCE_DIR}/local/upstream" CACHE PATH "Pinned luau-lsp source")
 if(NOT EXISTS "${XTX_ENGINE}/luau/CMakeLists.txt")
@@ -14,6 +14,19 @@ add_subdirectory("${XTX_ENGINE}" engine EXCLUDE_FROM_ALL)
 execute_process(COMMAND "${Python3_EXECUTABLE}" "${CMAKE_SOURCE_DIR}/scripts/overlay.py"
     "${XTX_ENGINE}" "${CMAKE_BINARY_DIR}/overlay" COMMAND_ERROR_IS_FATAL ANY)
 get_target_property(engine_sources Luau.LanguageServer SOURCES)
+# Keep the pinned checkout immutable. ModuleInfo is shared by all consumers.
+set(analysis_overlay "${CMAKE_BINARY_DIR}/overlay/luau/Analysis")
+get_target_property(analysis_sources Luau.Analysis SOURCES)
+list(FILTER analysis_sources EXCLUDE REGEX "/(RequireTracer|ConstraintGenerator|BuiltinDefinitions)\\.cpp$")
+set_property(TARGET Luau.Analysis PROPERTY SOURCES "${analysis_sources}")
+target_sources(Luau.Analysis PRIVATE
+    "${analysis_overlay}/src/RequireTracer.cpp" "${analysis_overlay}/src/ConstraintGenerator.cpp"
+    "${analysis_overlay}/src/BuiltinDefinitions.cpp" server/src/PathAnalysis.cpp server/src/Evaluation.cpp)
+target_include_directories(Luau.Analysis PRIVATE server/include "${XTX_ENGINE}/luau/Analysis/src")
+foreach(consumer Luau.Analysis Luau.LanguageServer Luau.LanguageServer.CLI Luau.LanguageServer.Test)
+    target_include_directories(${consumer} BEFORE PUBLIC "${analysis_overlay}/include")
+endforeach()
+set_property(DIRECTORY APPEND PROPERTY CMAKE_CONFIGURE_DEPENDS "${CMAKE_SOURCE_DIR}/scripts/overlay.py")
 set(replaced_sources)
 foreach(source IN LISTS engine_sources)
     if(EXISTS "${CMAKE_BINARY_DIR}/overlay/${source}")

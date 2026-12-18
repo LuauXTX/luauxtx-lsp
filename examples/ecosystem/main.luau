@@ -35,7 +35,7 @@ app:render(function(): gui.Node
                     count:update(function(value: number)
                         return value + 1
                     end)
-                    print(pretty.format({ count = count:get() }))
+                    print(pretty.format({ count = count:get() }, {}))
                 end,
             }),
         },

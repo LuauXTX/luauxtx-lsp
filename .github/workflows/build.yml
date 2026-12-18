@@ -46,6 +46,7 @@ jobs:
       - run: python tests/features.py --server build/bin/luauxtx-lsp${{ matrix.exe }}
       - run: python tests/resolution.py --server build/bin/luauxtx-lsp${{ matrix.exe }}
       - run: python tests/native_types.py --server build/bin/luauxtx-lsp${{ matrix.exe }}
+      - run: python tests/inference.py --server build/bin/luauxtx-lsp${{ matrix.exe }}
       - run: npm ci --prefix vscode --ignore-scripts
       - run: npm run test:unit --prefix vscode
       - run: python scripts/package.py --server build/bin/luauxtx-lsp${{ matrix.exe }} --target ${{ matrix.target }}
@@ -74,7 +75,7 @@ jobs:
       - uses: actions/checkout@v4
         with:
           repository: LuauXTX/LuauXTX
-          ref: 27bbeee89f15a7a28afeed74566854fdff8a107f
+          ref: 86591fe348a8dce9800576695cf6f5ab3af71eb4
           path: runtime
           token: ${{ secrets.DEPENDENCIES_READ_TOKEN || github.token }}
       - run: python scripts/definitions.py --runtime runtime

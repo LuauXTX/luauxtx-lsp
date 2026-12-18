@@ -1,5 +1,36 @@
 # Validation record
 
+## 0.2.0
+
+The Windows x64 server passed the inference regression suite covering type
+packs, narrowing, generic callbacks, sorted arrays, dynamic and missing
+imports, edited dependencies, cancellation and sandbox limits. The tests
+query the compiled server over stdio. See [evaluation](evaluation.md) for
+the VM boundaries and reproduction commands. CTest, the other four stdio
+suites, 17 extension unit tests, all 32 native declarations and the extracted
+VSIX passed. The real-package test installed XTGUI, Pretty and XTest into
+a temporary consumer, verified a frozen install and checked runtime imports,
+editor completions and package navigation. XTest uses a dynamic cache return.
+Its `create` completion comes from a field assigned on the returned binding.
+
+The following Windows 11 x64 measurements used synthetic modules, with
+20 requests per warm operation. Each pair shows median / p95 in ms.
+The static scenario imports a literal and the opt-in scenario computes the
+same path through a function. The benchmark verifies completion of the imported
+function in both scenarios. Other builds were running during these measurements,
+so the figures include the effects of competing CPU and disk activity.
+
+| Modules | Evaluation | First diagnostics | Full index | Hover | Diagnostics | Edit + completion |
+| ---: | --- | ---: | ---: | ---: | ---: | ---: |
+| 100 | off | 181 ms | 1.94 s | 3.40 / 5.38 | 0.80 / 1.19 | 2.95 / 4.74 |
+| 100 | on | 143 ms | 0.94 s | 4.95 / 6.03 | 0.93 / 1.64 | 4.57 / 5.84 |
+| 5,000 | off | 1.07 s | 92.59 s | 8.13 / 11.11 | 1.93 / 4.18 | 6.62 / 11.43 |
+| 5,000 | on | 1.55 s | 102.11 s | 6.20 / 11.76 | 1.44 / 3.34 | 6.25 / 13.03 |
+
+On the two large runs, source reads accounted for 87 and 93 seconds.
+During indexing the p95 hover latencies were 35.45 and 57.30 ms.
+The final working sets were 51.07 and 51.56 MiB.
+
 ## 0.1.4
 
 The Windows x64 build passed CTest, the four stdio suites, the runtime

@@ -72,6 +72,10 @@ def main():
             assert 'ffi.Signature' in json.dumps(signature) and 'string' in json.dumps(signature),signature
             for module,expected in [('system/path',{'absolute','relative','parts','normalize','join'}),
                                     ('system/fs',{'checkPath','lstat','realpath','readDir','stat','rename','write'}),
+                                    ('system/os',{'platform','arch','version','knownFolder','time'}),
+                                    ('system/registry',{'open','create','deleteKey'}),
+                                    ('assets',{'read','list','exists','extract'}),
+                                    ('process',{'executable','bundle','elevate','isElevated','readLine'}),
                                     ('serde/utf16',{'encode','decode'}),
                                     ('serde/json',{'null','pretty','decode','encode','emptyObject','object','isArray'})]:
                 text=f'local api=require("@xtx/{module}")\napi.';change(text)

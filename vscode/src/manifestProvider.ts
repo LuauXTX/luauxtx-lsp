@@ -1,6 +1,6 @@
 import * as vscode from 'vscode';
 import * as path from 'node:path';
-import {manifestDocs,parseManifest,validateManifest} from './manifest';
+import {buildChoices,buildKeys,manifestDocs,parseManifest,validateManifest} from './manifest';
 import {cachedPackageNames,packagesFrom,readBounded} from './packages';
 import {parseLock} from './lockfile';
 
@@ -38,11 +38,24 @@ export function registerManifest(context:vscode.ExtensionContext) {
             provideCompletionItems(document,position) {
                 const prefix=document.getText(new vscode.Range(0,0,position.line,position.character));
                 const headers=[...prefix.matchAll(/^\s*\[([\w_.-]+)\]\s*$/gm)];const section=headers.at(-1)?.[1];const line=document.lineAt(position.line).text;
-                if(section==='dependencies')return cachedPackageNames(path.dirname(document.uri.fsPath)).map(name=>{
+                const assignment=line.slice(0,position.character).match(/^\s*(\w+)\s*=\s*["'][^"']*$/);
+                if(section && Object.hasOwn(buildKeys,section) && assignment && buildKeys[section].includes(assignment[1]) && Object.hasOwn(buildChoices,assignment[1]))
+                    return buildChoices[assignment[1]].map(value=>new vscode.CompletionItem(value,vscode.CompletionItemKind.EnumMember));
+                if(section==='dependencies' && !line.trimStart().startsWith('['))return cachedPackageNames(path.dirname(document.uri.fsPath)).map(name=>{
                     const item=new vscode.CompletionItem(name,vscode.CompletionItemKind.Module);item.insertText=`"${name}" = "*"`;item.detail='Installed package or local registry metadata';return item;
                 });
-                const names=line.trimStart().startsWith('[')||!section?['package','dependencies','scripts','bin']:section==='package'?['name','version','entry','description','license','repository']:[];
-                return names.map(name=>{const item=new vscode.CompletionItem(name,vscode.CompletionItemKind.Property);item.documentation=manifestDocs[name];item.insertText=line.trimStart().startsWith('[')?name:`${name} = ""`;return item;});
+                const names=line.trimStart().startsWith('[')||!section?['package','dependencies','scripts','bin',...Object.keys(buildKeys)]:section==='package'?['name','version','entry','description','license','repository']:Object.hasOwn(buildKeys,section)?buildKeys[section]:[];
+                return names.map(name=>{
+                    const item=new vscode.CompletionItem(name,vscode.CompletionItemKind.Property);
+                    item.documentation=manifestDocs[name];
+                    if(line.trimStart().startsWith('['))item.insertText=name;
+                    else if(!section)item.insertText=`[${name}]`;
+                    else if(Object.hasOwn(buildChoices,name))item.insertText=new vscode.SnippetString(name+' = "').appendChoice(buildChoices[name]).appendText('"');
+                    else if(['strip','compress','installed_runtime'].includes(name))item.insertText=new vscode.SnippetString(name+' = ').appendChoice(['false','true']);
+                    else if(['include','exclude'].includes(name))item.insertText=new vscode.SnippetString(name+' = [$0]');
+                    else item.insertText=new vscode.SnippetString(name+' = "$0"');
+                    return item;
+                });
             },
         },'[','"'),
         vscode.languages.registerHoverProvider(selector,{
@@ -57,7 +70,10 @@ export function registerManifest(context:vscode.ExtensionContext) {
         }),
         vscode.languages.registerDefinitionProvider(selector,{
             provideDefinition(document,position) {
-                const parsed=parseManifest(document.getText());const declaration=parsed.declarations.find(d=>d.line===position.line&&d.section==='dependencies');
+                const parsed=parseManifest(document.getText());const declaration=parsed.declarations.find(d=>d.line===position.line);
+                if(declaration?.section==='build'&&declaration.key==='entrypoint'&&typeof declaration.value==='string')
+                    return new vscode.Location(vscode.Uri.file(path.resolve(path.dirname(document.uri.fsPath),declaration.value)),new vscode.Position(0,0));
+                if(declaration?.section!=='dependencies')return undefined;
                 const installed=declaration&&packagesFrom(path.dirname(document.uri.fsPath)).find(p=>p.name===declaration.key);
                 return installed?new vscode.Location(vscode.Uri.file(installed.entry),new vscode.Position(0,0)):undefined;
             },

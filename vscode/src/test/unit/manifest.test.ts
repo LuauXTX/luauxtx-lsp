@@ -12,3 +12,10 @@ test('package names are portable and lowercase',()=>{for(const name of ['pretty'
 test('ranges match XTPKG grammar, not full npm semver grammar',()=>{for(const value of ['*','1.2.3','^1.0.0','~0.2.1','>=1.0.0 <2.0.0','1.2.x','1.2.3-beta.1'])assert.ok(validRange(value),value);for(const value of ['','1','1.2','v1.2.3','1.0.0 || 2.0.0','1.0.0 - 2.0.0','01.2.3','1.0.0-beta.01'])assert.ok(!validRange(value),value);});
 test('explicit paths and exact HTTPS Git specs',()=>{assert.ok(validSpec('path:../local'));assert.ok(validSpec('git+https://example.com/repo#'+'a'.repeat(40)));assert.ok(!validSpec('path:'));assert.ok(!validSpec('git+https://user:secret@example.com/repo#'+'a'.repeat(40)));assert.ok(!validSpec('git+https://example.com/repo#main'));});
 test('package file paths reject escapes and device names',()=>{for(const value of ['src/init.luau','source file.lua'])assert.ok(safeRelative(value));for(const value of ['../x','/x','a\\b','a//b','con.lua','x.','x '.repeat(200)])assert.ok(!safeRelative(value));});
+
+test('build-only manifests, Windows versions and array settings',()=>{
+    const parsed=parseManifest('[build]\nentrypoint="src/app.luau"\ncompress=true\ninclude=[\n"icons/**",\n\'a,b\',\n]\n[build.windows]\nsubsystem="windows"\nexecutionLevel="asInvoker"\nfileVersion="1.2.3.0"');
+    assert.deepEqual(validateManifest(parsed),[]);
+    assert.deepEqual(parsed.sections.build.include,['icons/**','a,b']);
+    assert.equal(validateManifest(parseManifest('[build]\nstrip="false"\n[build.windows]\nexecutionLevel="invalid"\nproductVersion="1.65536"')).length,3);
+});

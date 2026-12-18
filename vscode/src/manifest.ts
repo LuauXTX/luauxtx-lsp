@@ -1,9 +1,29 @@
 /** XTPKG's scalar TOML dialect, ported from xtpkg/src/package/Toml.luau.
  * This parser is for manifests, never for Luau semantic analysis. */
 export interface Issue {line:number;start:number;end:number;message:string}
-export interface Declaration {section:string;key:string;value:string|number|boolean;line:number;start:number;end:number}
-export interface Manifest {sections:Record<string,Record<string,string|number|boolean>>;declarations:Declaration[];issues:Issue[]}
-const supported=new Set(['package','dependencies','scripts','bin']);
+type Value=string|number|boolean|string[];
+export interface Declaration {section:string;key:string;value:Value;line:number;start:number;end:number}
+export interface Manifest {sections:Record<string,Record<string,Value>>;declarations:Declaration[];issues:Issue[]}
+export const buildKeys:Record<string,string[]>={
+    build:['entrypoint','output','profile','mode','target','jit','strip','compress','include','exclude','installed_runtime'],
+    'build.metadata':['name','version','description','icon'],
+    'build.windows':['subsystem','executionLevel','icon','productName','companyName','fileVersion','productVersion','description'],
+};
+export const buildChoices:Record<string,string[]>={mode:['standalone','shared'],profile:['release','debug'],jit:['directives','off','all'],
+    subsystem:['console','windows'],executionLevel:['asInvoker','highestAvailable','requireAdministrator']};
+const supported=new Set(['package','dependencies','scripts','bin',...Object.keys(buildKeys)]);
+function globs(input:string):string[] {
+    const values:string[]=[];
+    const item=/\s*("(?:[^"\\]|\\.)*"|'[^']*')\s*(,|$)/y;
+    if(!input.startsWith('[')||!input.endsWith(']'))throw new Error('Expected an array of quoted project globs');
+    input=input.slice(1,-1).trim();
+    while(item.lastIndex<input.length){
+        const match=item.exec(input);
+        if(!match)throw new Error('Invalid build glob array');
+        values.push(String(scalar(match[1])));
+    }
+    return values;
+}
 export function validName(value:string):boolean {
     if(value.length>120)return false;
     const parts=value.split('/');return parts.length<=2&&parts.every(part=>part.length>0&&part.length<=60&&/^[a-z0-9][a-z0-9_-]*$/.test(part)&&!isReserved(part));
@@ -31,7 +51,9 @@ function scalar(value:string):string|number|boolean {
 export function parseManifest(text:string):Manifest {
     const result:Manifest={sections:Object.create(null),declarations:[],issues:[]};let section:string|undefined;const seen=new Set<string>();
     if(Buffer.byteLength(text)>1024*1024){result.issues.push({line:0,start:0,end:1,message:'xtpkg.toml exceeds 1 MiB'});return result;}
-    for(const [number,raw] of text.split(/\r?\n/).entries()) {
+    const lines=text.split(/\r?\n/);
+    for(let index=0;index<lines.length;index++) {
+        const number=index,raw=lines[number];
         const line=uncomment(raw).trim();if(!line)continue;
         const issue=(message:string)=>result.issues.push({line:number,start:0,end:raw.length,message});
         if(line.startsWith('[')) {
@@ -45,7 +67,17 @@ export function parseManifest(text:string):Manifest {
         if(!match){issue('Malformed TOML declaration');continue;}
         try {
             const key=match[1].startsWith('"')||match[1].startsWith("'")?String(scalar(match[1])):match[1];
-            const value=scalar(match[2].trim());
+            let input=match[2].trim();
+            const array=section==='build'&&(key==='include'||key==='exclude');
+            if(array && input.startsWith('[') && !input.endsWith(']')){
+                const parts=[input];
+                while(index+1<lines.length && !parts.at(-1)?.endsWith(']')){
+                    if(/^\s*\[[\w.-]+\]/.test(lines[index+1]))break;
+                    parts.push(uncomment(lines[++index]).trim());
+                }
+                input=parts.join(' ');
+            }
+            const value=array?globs(input):scalar(input);
             if(Object.hasOwn(result.sections[section],key)){issue(`Duplicate TOML key: ${key}`);continue;}
             result.sections[section][key]=value;const start=raw.indexOf(match[1]);
             result.declarations.push({section,key,value,line:number,start,end:start+match[1].length});
@@ -79,11 +111,26 @@ function validRepository(value:string):boolean {
 }
 export function validateManifest(parsed:Manifest):Issue[] {
     const issues=[...parsed.issues];const packageSection=parsed.sections.package;
-    if(!packageSection){issues.push({line:0,start:0,end:1,message:'Missing [package] table'});return issues;}
     const error=(section:string,key:string,message:string)=>{
         const declaration=parsed.declarations.find(d=>d.section===section&&d.key===key);
         issues.push({line:declaration?.line??0,start:declaration?.start??0,end:declaration?.end??1,message});
     };
+    for(const {section,key,value} of parsed.declarations){
+        if(!Object.hasOwn(buildKeys,section))continue;
+        if(section!=='build.metadata'&&!buildKeys[section].includes(key)){error(section,key,'Unknown build option');continue;}
+        if(section==='build'&&['include','exclude'].includes(key))continue;
+        if(section==='build'&&['strip','compress','installed_runtime'].includes(key)){
+            if(typeof value!=='boolean')error(section,key,'Expected a boolean');
+            continue;
+        }
+        if(typeof value!=='string'){error(section,key,'Expected a string');continue;}
+        if(section==='build.metadata')continue;
+        if(Object.hasOwn(buildChoices,key)&&!buildChoices[key].includes(value))error(section,key,'Expected '+buildChoices[key].join(' or '));
+        if(['fileVersion','productVersion'].includes(key)&&(!/^\d+(\.\d+){0,3}$/.test(value)||value.split('.').some(s=>Number(s)>65535)))
+            error(section,key,'Use up to four version numbers between 0 and 65535');
+    }
+    if(!packageSection&&!parsed.sections.build)issues.push({line:0,start:0,end:1,message:'Missing [package] table'});
+    if(packageSection){
     if(typeof packageSection.name!=='string'||!validName(packageSection.name))error('package','name','Invalid package.name (expected lowercase name or scope/name)');
     if(typeof packageSection.version!=='string'||!semver(packageSection.version))error('package','version','package.version must be an exact SemVer 2.0 version');
     if(typeof packageSection.entry!=='string'||!safeRelative(packageSection.entry)||!/.+\.lua(u)?$/.test(packageSection.entry))error('package','entry','package.entry must be a safe relative .lua/.luau file');
@@ -92,6 +139,7 @@ export function validateManifest(parsed:Manifest):Issue[] {
         const value=packageSection[key];if(value!==undefined&&(typeof value!=='string'||!value||value.length>4096))error('package',key,`package.${key} must be a non-empty string`);
     }
     if(typeof packageSection.repository==='string'&&!validRepository(packageSection.repository))error('package','repository','Use a credential-free HTTPS repository URL');
+    }
     for(const section of ['dependencies','scripts','bin']) {
         const values=parsed.sections[section]??{};const limit=section==='bin'?64:256;
         if(Object.keys(values).length>limit)error(section,'',`Too many ${section} declarations (limit ${limit})`);
@@ -104,6 +152,14 @@ export function validateManifest(parsed:Manifest):Issue[] {
     return issues;
 }
 export const manifestDocs:Record<string,string>={
+    build:'Options for luauxtx build.', 'build.windows':'Windows executable settings.', 'build.metadata':'Custom string metadata in process.bundle.',
+    mode:'Use standalone or shared runtime packaging.',profile:'Use release or debug bytecode.',entrypoint:'Project-relative Luau entrypoint.',
+    output:'Executable output path.',subsystem:'Choose windows for a GUI app or console for a terminal app.',
+    executionLevel:'Windows manifest permission level. Defaults to asInvoker.',include:'Add assets or extra modules by project-relative glob.',
+    exclude:'Skip files matching these project-relative globs.',installed_runtime:'Use a registered Windows runtime without copying the DLL.',
+    jit:'Select directives, all or off.',icon:'Windows ICO file.',compress:'Compress bundle contents.',strip:'Remove bytecode debug information.',
+    fileVersion:'Windows file version. Each component must fit in 16 bits.',productVersion:'Version of the Windows product.',
+    companyName:'Publisher name in the version resource.',productName:'Product name in the version resource.',
     package:'Package identity and entrypoint.',dependencies:'Package names mapped to version ranges or explicit source specifications.',scripts:'Commands run only by an explicit xtpkg run action.',bin:'Executable names mapped to relative Luau entrypoints.',
     name:'Lowercase name or scope/name, with digits, hyphens and underscores.',version:'Exact semantic version, e.g. 1.2.3.',entry:'Safe relative .lua/.luau module entrypoint.',description:'Non-empty package description.',license:'Package license identifier.',repository:'Credential-free HTTPS source repository.',
 };

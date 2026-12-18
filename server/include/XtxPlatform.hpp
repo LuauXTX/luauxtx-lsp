@@ -17,6 +17,7 @@ class Platform final : public LSPPlatform {
     size_t indexCursor=0;
 public:
     Platform(WorkspaceFileResolver* resolver, WorkspaceFolder* folder);
+    ~Platform() override;
     void queueIndex(std::vector<std::string> names);
     bool indexStep();
     bool isIndexing() const {return indexCursor<pendingIndex.size();}

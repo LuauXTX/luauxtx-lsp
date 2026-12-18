@@ -1,4 +1,5 @@
 #include "XtxPlatform.hpp"
+#include "PathAnalysis.hpp"
 #include "LSP/Workspace.hpp"
 #include "Platform/StringRequireAutoImporter.hpp"
 #include "Luau/AstQuery.h"
@@ -27,8 +28,18 @@ std::optional<std::string> Platform::requireError(const Luau::TypeError& error) 
     for(auto* node:ancestry)if(auto* call=node->as<Luau::AstExprCall>()) {
         auto* function=call->func->as<Luau::AstExprGlobal>();
         if(!function||function->name!="require"||call->args.size!=1)continue;
-        auto* literal=call->args.data[0]->as<Luau::AstExprConstantString>();if(!literal)continue;
-        const std::string name(literal->value.data,literal->value.size);
+        auto* literal=call->args.data[0]->as<Luau::AstExprConstantString>();
+        std::string name;
+        if(literal)name.assign(literal->value.data,literal->value.size);
+        else {
+            auto& failures=evaluation(fileResolver).missing;
+            auto file=failures.find(error.moduleName);
+            if(file==failures.end())continue;
+            auto pos=call->location.begin;
+            auto missing=file->second.find((uint64_t(pos.line)<<32)|pos.column);
+            if(missing==file->second.end())continue;
+            name=missing->second;
+        }
         auto result=resolve(fs::u8path(error.moduleName),name,natives);
         return "Cannot resolve require '"+name+"': "+(result.error.empty()?"Entrypoint is unreadable or exceeds the 2 MiB source limit":result.error);
     }
@@ -43,6 +54,7 @@ void Platform::queueIndex(std::vector<std::string> names) {
 }
 bool Platform::indexStep() {
     if(!isIndexing())return false;
+    beginAnalysisPass();
     // This runs exclusively on the semantic message thread while its request
     // queue is empty. No concurrent access to Luau's frontend is introduced.
     std::vector<std::string> batch;
@@ -122,7 +134,24 @@ Platform::Platform(WorkspaceFileResolver* resolver,WorkspaceFolder* folder):LSPP
     }
     std::sort(natives.begin(),natives.end());
 }
+Platform::~Platform() { forgetEvaluation(fileResolver); }
 void Platform::setupWithConfiguration(const ClientConfiguration& config) {
+    auto& vm=evaluation(fileResolver);
+    vm=Evaluation{};
+    const auto& settings=config.xtxEvaluation;
+    if(settings.is_object()) {
+        auto number=[&](const char* name,int fallback,int max) {
+            auto it=settings.find(name);
+            if(it==settings.end() || !it->is_number_integer())return fallback;
+            return int(std::clamp<int64_t>(it->get<int64_t>(),1,max));
+        };
+        vm.options.enabled=settings.contains("enabled") && settings["enabled"]==true;
+        vm.options.instructionBudget=number("instructionBudget",100000,1000000);
+        vm.options.timeoutMs=number("timeoutMs",50,100);
+        vm.options.memoryLimitMB=number("memoryLimitMB",16,32);
+        vm.options.passBudgetMs=number("passBudgetMs",200,500);
+    }
+    for(const auto& [name,_]:workspaceFolder->frontend.sourceNodes)workspaceFolder->frontend.markDirty(name);
     auto mode=config.xtxAnalysisMode=="nonstrict"?Luau::Mode::Nonstrict:config.xtxAnalysisMode=="nocheck"?Luau::Mode::NoCheck:Luau::Mode::Strict;
     if(fileResolver->defaultConfig.mode!=mode) {
         fileResolver->defaultConfig.mode=mode;fileResolver->clearConfigCache();
@@ -140,14 +169,65 @@ std::optional<Luau::ModuleInfo> Platform::resolveStringRequire(const Luau::Modul
 }
 void Platform::onDidChangeWatchedFiles(const lsp::FileEvent& change) {
     auto name=change.uri.filename();
+    evaluation(fileResolver).cache.clear();
     if(name==".xtpkg-imports.json"||name=="xtpkg.toml"||name=="xtpkg.lock") {
         clearImportMapCache();
         // Import-map swaps can change every require edge in this owning workspace.
         for(const auto& [module,_]:workspaceFolder->frontend.sourceNodes)workspaceFolder->frontend.markDirty(module);
     }
 }
+// Modules with a dynamic early return (for example, a VM-local cache) can
+// legitimately export any. Offer field names actually assigned to the final
+// returned binding as suggestions only. Never add these to Luau's type graph.
+static void exportHints(Luau::Frontend& frontend,const Luau::SourceModule& source,
+    Luau::Position position,std::vector<lsp::CompletionItem>& items) {
+    using namespace Luau;
+    auto stack=findAncestryAtPositionForAutocomplete(source,position);
+    AstExprLocal* receiver=nullptr;
+    for(auto it=stack.rbegin();it!=stack.rend();++it) {
+        if(auto* access=(*it)->as<AstExprIndexName>()) {
+            receiver=access->expr->as<AstExprLocal>();
+            break;
+        }
+    }
+    if(!receiver)return;
+    for(auto* statement:source.root->body) {
+        auto* declaration=statement->as<AstStatLocal>();
+        if(!declaration || declaration->vars.size!=1 || declaration->vars.data[0]!=receiver->local ||
+            declaration->values.size!=1)continue;
+        auto* call=declaration->values.data[0]->as<AstExprCall>();
+        auto* fn=call?call->func->as<AstExprGlobal>():nullptr;
+        if(!fn || fn->name!="require")return;
+        auto info=frontend.moduleResolver.resolveModuleInfo(source.name,*call);
+        auto* target=info && !info->name.empty()?frontend.getSourceModule(info->name):nullptr;
+        if(!target || !target->root || !target->root->body.size)return;
+        auto body=target->root->body;
+        auto* ret=body.data[body.size-1]->as<AstStatReturn>();
+        if(!ret || ret->list.size!=1)return;
+        auto* binding=ret->list.data[0]->as<AstExprLocal>();
+        if(!binding)return;
+        std::unordered_set<std::string> labels;
+        auto suggest=[&](AstExpr* expr) {
+            auto* field=expr->as<AstExprIndexName>();
+            auto* base=field?field->expr->as<AstExprLocal>():nullptr;
+            if(!base || base->local!=binding->local || !labels.insert(field->index.value).second)return;
+            lsp::CompletionItem item;
+            item.label=field->index.value;
+            item.kind=lsp::CompletionItemKind::Field;
+            item.detail="Assigned on the returned table (dynamic export)";
+            items.push_back(std::move(item));
+        };
+        for(auto* stat:body) {
+            if(auto* assignment=stat->as<AstStatAssign>())
+                for(auto* expr:assignment->vars)suggest(expr);
+            if(auto* function=stat->as<AstStatFunction>())suggest(function->name);
+        }
+        return;
+    }
+}
 void Platform::handleCompletion(const TextDocument& document,const Luau::SourceModule& source,
     Luau::Position position,std::vector<lsp::CompletionItem>& items) {
+    if(items.empty())exportHints(workspaceFolder->frontend,source,position,items);
     auto ancestry=Luau::findAstAncestryOfPosition(source,position);
     Luau::AstExprConstantString* literal=nullptr;Luau::AstExprCall* call=nullptr;
     for(auto* node:ancestry){if(auto* s=node->as<Luau::AstExprConstantString>())literal=s;if(auto* c=node->as<Luau::AstExprCall>())call=c;}

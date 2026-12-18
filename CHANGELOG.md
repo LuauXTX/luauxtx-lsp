@@ -1,5 +1,12 @@
 # Changelog
 
+## 0.2.0
+
+- Track computed imports and unions through Luau's dependency graph.
+- Infer typed array comparator parameters and preserve Luau's capture narrowing.
+- Add opt-in bounded expression evaluation in a separate Luau VM.
+- Type installer APIs, process bundles and asset extraction. Add build manifest editing.
+
 ## 0.1.4
 
 - Add typed filesystem errors, timestamps, metadata listings, path checks and safe write and rename options.

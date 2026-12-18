@@ -8,8 +8,8 @@ static analysis without starting LuauXTX or XTPKG.
 ## Install
 
 Install the VSIX for your OS/architecture using **Extensions: Install from VSIX**
-or `code --install-extension luauxtx-0.1.4-win32-x64.vsix`. The executable,
-30 native-module declarations and language client ship together; no server
+or `code --install-extension luauxtx-0.2.0-win32-x64.vsix`. The executable,
+32 native-module declarations and language client ship together; no server
 download or runtime installation is needed for analysis.
 
 Build targets are Windows x64, Linux x64, macOS x64 and macOS arm64. The local
@@ -171,6 +171,26 @@ are never executed. Formatting uses an existing StyLua executable with stdin,
 cancellation, a timeout and version checks. Missing StyLua is reported; it is
 never installed automatically. Use normal VS Code format-on-save settings.
 
+## Module inference and installer APIs
+
+Hover, completion, navigation and diagnostics use the same Luau module graph.
+In addition to literals, the tracer follows immutable local strings, concatenations,
+table entries and conditional paths. It asks the existing resolver about each
+candidate. Several known exports form a union. An unresolved dynamic import
+falls back to `any`. Missing known modules still produce errors. Dynamic
+requires cannot supply a single exported type namespace across several modules.
+
+[Evaluation-assisted resolution](docs/evaluation.md) is an optional, bounded
+second pass for closed expressions such as `require(pathFor("local"))`.
+Enable it in trusted projects through the user setting
+`luauxtx.analysis.evaluation.enabled`. Static analysis remains active.
+
+The 0.2.0 definitions cover `@xtx/assets`, `@xtx/system/registry`,
+`@xtx/system/os`, the global `process` and its packaged `bundle`. Both module
+prefixes work. The manifest editor understands the build, metadata and Windows
+tables, including glob arrays, GUI subsystem and execution level. Go to
+definition on the build entrypoint opens the project script.
+
 ## Other editors
 
 Launch `luauxtx-lsp lsp` using JSON-RPC/LSP over stdio; stdout is protocol only.
@@ -216,8 +236,11 @@ when intentionally changing the supported API baseline.
 
 ## Boundaries
 
-This is static analysis, not runtime execution. Dynamic JSON and deliberately
-dynamic package APIs retain `any`; package-specific types must live in packages.
+The optional evaluator only supplies constant paths and table keys for imports.
+The Luau checker remains responsible for types. Dynamic JSON and deliberately
+dynamic package APIs retain `any`. For a dynamic export with a final returned
+table, completions can suggest explicit field assignments from its source.
+Package-specific types belong in the package.
 There is no implicit package installation, project plugin execution, telemetry,
 debugger or package publishing. StyLua is optional and separate.
 
@@ -238,5 +261,5 @@ on individual native members, a broader code-action test corpus and better types
 in dynamic third-party packages. This server cannot infer an accurate API from
 arbitrary runtime metaprogramming without package-side annotations. The native
 CLI currently reports the upstream engine version (1.70.1); extension/distribution
-version metadata is 0.1.4. Release workflows prepare drafts; no publishing happens
+version metadata is 0.2.0. Release workflows prepare drafts; no publishing happens
 during development or normal installation.
