@@ -19,6 +19,8 @@ def main():
             text='''--!strict
 --!native
 local gfx=require("@luauxtx/gfx")
+local clip:string?=gfx.getClipboardText()
+if clip then gfx.setClipboardText(clip) end
 local font=gfx.loadFont(nil,16)
 local width:number=gfx.measureText("hello",font)
 local content:string=fs.readSync("file")
@@ -72,6 +74,17 @@ local lib:ffi.Library=canonical.load("./example.dll")
 local add=lib:bind("add",{args={"i32","i32"},returns="i32"})
 local sum:number=add(10,20)
 local memory:canonical.Memory=ffi.alloc(4)
+local ptr:ffi.Pointer=ffi.offset(memory,1)
+local view:ffi.Borrowed=ffi.borrow(ptr,3)
+ffi.write(view,0,buffer.create(3))
+memory:write(0,buffer.create(3))
+local raw:string=ffi.read(view,0,3)
+view:write(0,raw)
+ffi.copy(memory,view,3)
+view:release()
+local osCode:number=ffi.lastError()
+lib:bind("words",{args={"ptr","usize",{struct={"usize","isize"}}},returns="isize"})
+lib:bind("transform",{args={{callback={args={"usize"},returns="isize"}}},returns="ptr"})
 memory:write(0,"data")
 local bytes:string=memory:read(0,4)
 memory:free()
@@ -91,6 +104,8 @@ bulk:bind("store","(pointer, u8) -> void")
             diagnostics=client.request('textDocument/diagnostic',{'textDocument':{'uri':main.as_uri()}})
             assert not [i for i in diagnostics['items'] if i.get('severity')==1],diagnostics
             invalid=['ffi.alloc("four")','memory:read(0,"four")','lib:bind("x",42)','ffi.load("example.dll",42)',
+                     'ffi.read(123,0,1)','ffi.write(memory,0,true)','ffi.copy(memory,nil,0)','ffi.offset(view,false)',
+                     'view:free()','memory:release()','gfx.setClipboardText(123)','local wrong:string=ffi.lastError()',
                      'wide.encode("X",{endian="invalid"})','wide.decode("bytes")','files.write("path",false)',
                      'fs.checkPath(".",{recursive="yes"})','files.rename("a","b",{overwrite=1})',
                      'path.absolute(false)','path.relative("src",42)','path.parts({})','json.decode("{}",false)',

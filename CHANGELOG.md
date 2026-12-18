@@ -2,6 +2,8 @@
 
 ## 0.2.0
 
+- Type pointer-sized FFI integers, bounded memory views, native error snapshots and the desktop text clipboard.
+
 - Track computed imports and unions through Luau's dependency graph.
 - Infer typed array comparator parameters and preserve Luau's capture narrowing.
 - Add opt-in bounded expression evaluation in a separate Luau VM.

@@ -27,6 +27,10 @@ type XtxProcess = {
 }
 declare process: XtxProcess
 
+-- Opaque native address. No fields or public constructor.
+declare extern type XtxFFIPointer with
+end
+
 type XtxTask = {
     wait:(seconds:number?)->number,
     spawn:<T...>(callback:(T...)->(),T...)->thread,

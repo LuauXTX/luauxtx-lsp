@@ -46,6 +46,10 @@ export type Window = {
 }
 export type WindowOptions = {title:string?,width:number?,height:number?,resizable:boolean?,visible:boolean?,vsync:boolean?,continuous:boolean?,maxFrameRate:number?,closeOnRequest:boolean?}
 type Graphics = {
+    --- Read OS clipboard text, or nil when no text is available.
+    getClipboardText:()->string?,
+    --- Set the OS clipboard to UTF-8 text without NUL bytes.
+    setClipboardText:(text:string)->(),
     run:(startup:()->())->(),createWindow:(options:WindowOptions)->Window,
     loadFont:(path:string?,size:number)->Font,loadImage:(path:string)->Image,
     measureText:(text:string,font:Font)->(number,number),

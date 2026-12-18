@@ -13,6 +13,7 @@ import re
 ROOT=Path(__file__).resolve().parents[1]
 def globals_text():
     process=(ROOT/'definitions/process-globals.luau').read_text(encoding='utf8')
+    process+='\n-- Opaque native address. No fields or public constructor.\ndeclare extern type XtxFFIPointer with\nend\n'
     def types(module, names):
         text=(ROOT/'definitions/modules'/module).read_text(encoding='utf8')
         text=text[:text.rindex('\nlocal ')]
