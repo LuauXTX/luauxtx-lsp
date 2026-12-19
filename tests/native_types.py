@@ -38,12 +38,25 @@ key:close()
 local sys=require("@xtx/system/os")
 local folder:string=sys.knownFolder("LocalAppData")
 local assets=require("@luauxtx/assets")
-assets.extract("example",folder,{overwrite=false}):await()
+local bundled:boolean=assets.isBundled()
+local assetInfo:assets.AssetStat=assets.stat("example")
+local stored:number?=assetInfo.storedSize
+local digest:string=assets.hash(assetInfo.path,"sha256")
+local part:string=assets.readRange("example",0,assets.size("example"))
+assets.extract("example",folder,{overwrite=false,onProgress=function(done,total)
+    local left:number=total-done
+end}):await()
 local exists:boolean=assets.exists("example")
 local elevated:boolean=process.isElevated()
 local code:number?=process.elevate({executable=process.executable,args={"--ok"},wait=true}):await().code
 local bundle=process.bundle
-if bundle then local data:string=bundle.read("test") end
+if bundle and bundle.isBundled() then
+    local data:string=bundle.read("test")
+    local meta:assets.AssetStat=bundle.stat("test")
+    local bytes:string=bundle.readRange("test",0,bundle.size("test"))
+    local hex:string=bundle.hash("test","sha256")
+    bundle.extract("test",folder,{onProgress=function(written,total) print(written,total) end}):await()
+end
 local absolute:string=path.absolute("src/main.luau")
 local rel:string=path.relative("src",absolute)
 local files=require("@xtx/system/fs")
@@ -103,7 +116,9 @@ bulk:bind("store","(pointer, u8) -> void")
             client.open(main,text)
             diagnostics=client.request('textDocument/diagnostic',{'textDocument':{'uri':main.as_uri()}})
             assert not [i for i in diagnostics['items'] if i.get('severity')==1],diagnostics
-            invalid=['ffi.alloc("four")','memory:read(0,"four")','lib:bind("x",42)','ffi.load("example.dll",42)',
+            invalid=['assets.size(1)','assets.readRange("a",false,2)','assets.hash("example","bad")',
+                     'assets.extract("test",folder,{onProgress=true})','local wrongSize:string=assets.stat("a").size',
+                     'ffi.alloc("four")','memory:read(0,"four")','lib:bind("x",42)','ffi.load("example.dll",42)',
                      'ffi.read(123,0,1)','ffi.write(memory,0,true)','ffi.copy(memory,nil,0)','ffi.offset(view,false)',
                      'view:free()','memory:release()','gfx.setClipboardText(123)','local wrong:string=ffi.lastError()',
                      'wide.encode("X",{endian="invalid"})','wide.decode("bytes")','files.write("path",false)',

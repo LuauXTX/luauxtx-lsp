@@ -14,7 +14,11 @@ type XtxProcessOptions = {cwd: string?, env: {[string]: string}?}
 type XtxBundle = {
     entrypoint:string, metadata:{[string]:string}, profile:string, jit:string, shared:boolean,
     exists:(name:string)->boolean, read:(name:string)->string, list:()->{string},
-    extract:(name:string,outputPath:string,options:{overwrite:boolean?,sha256:string?}?)->XtxPromise<()>,
+    isBundled:()->boolean, size:(name:string)->number,
+    stat:(name:string)->{path:string,size:number,storedSize:number?,compressed:boolean},
+    hash:(name:string,algorithm:"sha224"|"sha256"|"sha384"|"sha512")->string,
+    readRange:(name:string,offset:number,length:number)->string,
+    extract:(name:string,outputPath:string,options:{overwrite:boolean?,sha256:string?,onProgress:((bytesWritten:number,totalBytes:number)->())?}?)->XtxPromise<()>,
 }
 type XtxProcess = {
     executable:string, executableDir:string, bundle:XtxBundle?, readLine:()->string?,
