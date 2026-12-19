@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.2.1
+
+- Add completion and type checking for `isBundled`, `stat`, `size`, `hash` and `readRange` on the assets module and `process.bundle`.
+- Infer the byte counts passed to `extract` progress callbacks and check hash algorithm names.
+
 ## 0.2.0
 
 - Type pointer-sized FFI integers, bounded memory views, native error snapshots and the desktop text clipboard.

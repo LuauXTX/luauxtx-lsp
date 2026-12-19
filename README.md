@@ -8,7 +8,7 @@ static analysis without starting LuauXTX or XTPKG.
 ## Install
 
 Install the VSIX for your OS/architecture using **Extensions: Install from VSIX**
-or `code --install-extension luauxtx-0.2.0-win32-x64.vsix`. The executable,
+or `code --install-extension luauxtx-0.2.1-win32-x64.vsix`. The executable,
 32 native-module declarations and language client ship together; no server
 download or runtime installation is needed for analysis.
 
@@ -185,9 +185,10 @@ second pass for closed expressions such as `require(pathFor("local"))`.
 Enable it in trusted projects through the user setting
 `luauxtx.analysis.evaluation.enabled`. Static analysis remains active.
 
-The 0.2.0 definitions cover `@xtx/assets`, `@xtx/system/registry`,
+The 0.2.1 definitions cover `@xtx/assets`, `@xtx/system/registry`,
 `@xtx/system/os`, the global `process` and its packaged `bundle`. Both module
-prefixes work. The manifest editor understands the build, metadata and Windows
+prefixes work. Asset declarations include metadata, hashing, partial reads,
+bundle detection and extraction progress callbacks. The manifest editor understands the build, metadata and Windows
 tables, including glob arrays, GUI subsystem and execution level. Go to
 definition on the build entrypoint opens the project script.
 
@@ -261,5 +262,5 @@ on individual native members, a broader code-action test corpus and better types
 in dynamic third-party packages. This server cannot infer an accurate API from
 arbitrary runtime metaprogramming without package-side annotations. The native
 CLI currently reports the upstream engine version (1.70.1); extension/distribution
-version metadata is 0.2.0. Release workflows prepare drafts; no publishing happens
+version metadata is 0.2.1. Release workflows prepare drafts; no publishing happens
 during development or normal installation.

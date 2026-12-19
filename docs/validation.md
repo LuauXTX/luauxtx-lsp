@@ -1,5 +1,12 @@
 # Validation record
 
+## 0.2.1
+
+The Windows x64 VSIX passed the isolated installation and native navigation
+tests. A separate clean VS Code profile upgraded from 0.2.0 to 0.2.1 without
+`--force`. Both installations reported the same extension ID. The packaged
+asset declarations include `isBundled` and match runtime revision `c4cf732`.
+
 ## 0.2.0
 
 The Windows x64 server passed the inference regression suite covering type
