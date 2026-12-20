@@ -11,7 +11,7 @@ export const buildKeys:Record<string,string[]>={
 };
 export const buildChoices:Record<string,string[]>={mode:['standalone','shared'],profile:['release','debug'],jit:['directives','off','all'],
     subsystem:['console','windows'],executionLevel:['asInvoker','highestAvailable','requireAdministrator']};
-const supported=new Set(['package','dependencies','scripts','bin',...Object.keys(buildKeys)]);
+const supported=new Set(['package','dependencies','registries','scripts','bin',...Object.keys(buildKeys)]);
 function globs(input:string):string[] {
     const values:string[]=[];
     const item=/\s*("(?:[^"\\]|\\.)*"|'[^']*')\s*(,|$)/y;
@@ -27,6 +27,13 @@ function globs(input:string):string[] {
 export function validName(value:string):boolean {
     if(value.length>120)return false;
     const parts=value.split('/');return parts.length<=2&&parts.every(part=>part.length>0&&part.length<=60&&/^[a-z0-9][a-z0-9_-]*$/.test(part)&&!isReserved(part));
+}
+export function validAlias(value:string):boolean {
+    return validName(value)&&!value.includes('/')&&!['git','path','file','http','https','default'].includes(value);
+}
+export function validImport(value:string):boolean {
+    const parts=value.split(':');
+    return parts.length===1?validName(value):parts.length===2&&validAlias(parts[0])&&validName(parts[1]);
 }
 function isReserved(value:string){return /^(con|prn|aux|nul|com\d|lpt\d)$/i.test(value.split('.')[0]);}
 export function safeRelative(value:string):boolean {
@@ -140,12 +147,13 @@ export function validateManifest(parsed:Manifest):Issue[] {
     }
     if(typeof packageSection.repository==='string'&&!validRepository(packageSection.repository))error('package','repository','Use a credential-free HTTPS repository URL');
     }
-    for(const section of ['dependencies','scripts','bin']) {
+    for(const section of ['dependencies','registries','scripts','bin']) {
         const values=parsed.sections[section]??{};const limit=section==='bin'?64:256;
         if(Object.keys(values).length>limit)error(section,'',`Too many ${section} declarations (limit ${limit})`);
         for(const [key,value]of Object.entries(values)) {
             if(typeof value!=='string'||!value){error(section,key,'Expected a non-empty string');continue;}
-            if(section==='dependencies'&&(!validName(key)||!validSpec(value)))error(section,key,'Invalid dependency name/specification; use supported ranges, paths, or exact HTTPS Git commits');
+            if(section==='registries'&&((key!=='default'&&!validAlias(key))||!(/^(?:https:\/\/[\w.-]+(?::\d+)?(?:\/[\w._~/-]*)?|[a-z]:[\\/].*|\/[^/].*)$/i.test(value))))error(section,key,'Expected a registry alias and HTTPS URL or absolute directory');
+            if(section==='dependencies'&&(!validImport(key)||!(key.includes(':')?validRange(value):validSpec(value))))error(section,key,'Invalid dependency name/specification; use supported ranges, paths, or exact HTTPS Git commits');
             if(section==='bin'&&(!validName(key)||key.includes('/')||!safeRelative(value)||!/.+\.lua(u)?$/.test(value)))error(section,key,'Executable needs a portable unscoped name and safe relative .lua/.luau entry');
         }
     }
@@ -160,6 +168,6 @@ export const manifestDocs:Record<string,string>={
     jit:'Select directives, all or off.',icon:'Windows ICO file.',compress:'Compress bundle contents.',strip:'Remove bytecode debug information.',
     fileVersion:'Windows file version. Each component must fit in 16 bits.',productVersion:'Version of the Windows product.',
     companyName:'Publisher name in the version resource.',productName:'Product name in the version resource.',
-    package:'Package identity and entrypoint.',dependencies:'Package names mapped to version ranges or explicit source specifications.',scripts:'Commands run only by an explicit xtpkg run action.',bin:'Executable names mapped to relative Luau entrypoints.',
+    package:'Package identity and entrypoint.',registries:'Project registry aliases and their HTTPS URLs or local absolute directories.',dependencies:'Package names mapped to version ranges or explicit source specifications.',scripts:'Commands run only by an explicit xtpkg run action.',bin:'Executable names mapped to relative Luau entrypoints.',
     name:'Lowercase name or scope/name, with digits, hyphens and underscores.',version:'Exact semantic version, e.g. 1.2.3.',entry:'Safe relative .lua/.luau module entrypoint.',description:'Non-empty package description.',license:'Package license identifier.',repository:'Credential-free HTTPS source repository.',
 };

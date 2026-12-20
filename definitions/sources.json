@@ -1,6 +1,6 @@
 {
   "format": 1,
-  "runtimeRevision": "c4cf7322d9ad802bbfbd2faeb428ae8e834fa7be",
+  "runtimeRevision": "380fc24581061912dfdcfd427c54130103aad87d",
   "runtimeSources": {
     "lib/assets.luau": "a12dfedddd6fac2013f385bba84c3a5e1c647dc1b209c5b6745f0815c214b830",
     "lib/async/promise.luau": "571ce0e874cab13d6e411bbde116ac9caa707fb68dfe15ac438c6a3ea91ae7b4",
@@ -22,7 +22,7 @@
     "lib/net/udp.luau": "4d8afa15fabb46123e9afa9e41c79ab523d3517e9643b65e56eea32b67bd29a6",
     "lib/net/url.luau": "18b92abc46c8a230770ab2d66ee73113d9415b08537a161d237813123e336e51",
     "lib/net/websocket.luau": "a5c0a0b10fd1033ce346461c8c141e690c9c2d40f6a036b13e68326d70f66c2c",
-    "lib/process.luau": "aa6290a08c652be3367fea3abdba60f2fdab6f4bde59010f0e3d46382f25b139",
+    "lib/process.luau": "71c00be18bb0d9e2f71d1ee36acd88ba74bef252e48d5f94f87ab70ec4edc61b",
     "lib/serde/json.luau": "6f9119397023237753f29997b46aa213d6f032a7704ca01ba33af79ee0467838",
     "lib/serde/toml.luau": "a290fc82ca5d326c09aec13eec6c9bc7d1c00cd20f216ad68d144386937b501e",
     "lib/serde/utf16.luau": "e3861bcdd18396a667e8b7d7cd9426524b68af266816747c95b8097be7f2ba41",
@@ -36,13 +36,13 @@
     "lib/web/document.luau": "e5dcc9c3c504f75dbc4c89c351299b1bcecb82664139a4cc6e2f0d7e0ed93588",
     "src/lib.rs": "296373ece169ca90f63cc0c4db34c1a09fded847db17823d8067f5110ac4f56e",
     "src/native.rs": "c68a2e9d15c549130664a3737e958342a14ef84a946e0a0f11fc80c35fbbfd54",
-    "src/resolution.rs": "6b04d7239aa4f0fd09fd31f19680e0cdfbe453eee6c13ce4f318dbd87c84184f",
+    "src/resolution.rs": "ee407cde9e2c1c682e1d829c251c9221ee3304bce54faa2092fcf2acdb4b56f9",
     "src/utf16.rs": "ea6e92a79ed968cbfe355493471a854104dbd2a9df36af9739dd231ea64ec080",
     "src/winhost.rs": "5fafd61a9da41b5dc8573790967557741fc519bb7d07bc891f03ac5d1d7b5530",
     "src/native/filesystem/check.rs": "9a32501ea52b0ec0c2d25344214f8abb3e212b4c6dfeef5dcd890110c189d96e",
     "src/native/filesystem/mod.rs": "259c2dbad51ae4371a0a7eabecad958063b18ffb3915b49260eb521e380491c9",
     "src/native/filesystem/write.rs": "03afa2587e2314b5f6c7e74fff29c667d7c58d5414a9cda735a2c37e9c12bdce",
-    "src/native/installer.rs": "e3665f7d08d9eab9f8bc73c7bf0e2207a43dafa93bdb742673823c1ad3face96",
+    "src/native/installer.rs": "54e257f72c89ca2e5463c66cce952189aaa9ffdeb7df8a8b155075a7e9251040",
     "src/native/registry.rs": "6c2c64dd1485c461cfb49c8e47347d1e366bbd5d86f5db72ceffd818bc549b56",
     "src/package/abi.rs": "ebeeeb4e8f3cb10cf0986099be441cafce3f7abb997738ed0cf4dcbc173f4f31",
     "src/package/assets.rs": "521199e376b05bebd489ed1e9ae8fd95bf9636a82994c754fbad7f8db6a8d70e",
@@ -50,7 +50,7 @@
     "src/package/discovery.rs": "0ad1ee5f0a452fabb910b517954a7bbd2e39d7bbf7d25237f558e8531116623b",
     "src/package/inspection.rs": "f7f884664729f2f2a13b92798f45b917dd41ca15875a9de7556cfcc9c20863eb",
     "src/package/launcher.rs": "305d8ff3ce8d8ea631fa829e41acdefc49501168c12b162b6d694c72b14934b7",
-    "src/package/mod.rs": "3cae045bb8162cd4fb41a424d6fa331f18434e15b72b029da407ef31c237b46b",
+    "src/package/mod.rs": "90e8e635aff81582c675ed9cf648a09dac3ab2a2cf66196dac82f1a717a6b171",
     "src/package/pe.rs": "74068cb0ca3985aaeed50722b0329e729f4d36ed2f4538146f145f335e59a1d0",
     "src/package/platform.rs": "caac2ca996d9535fd0843c51a6c266038f766f7d9459b84f695302d45d69ea02",
     "src/package/shared.rs": "73846c1e1bf37f7a6013c8a405e7d88d0afcda8e060b07c8663b8badb2b5dde6",
@@ -69,7 +69,7 @@
     "src/gfx/runtime.rs": "757c852b1b679504e5cea42024e689cec0ac7748697bad896f053e0d6575677e"
   },
   "declarations": {
-    "luauxtx.d.luau": "30daaef967b41de2645d97ad07c5318547d3c263479307e7803dfb485d973dba",
+    "luauxtx.d.luau": "de371b527c7cbe81f72f6bf606deca846924b23927b304730cb583ef744ce017",
     "modules/assets.luau": "1edd67b93dea7cf6bf298e9accb793e088232ddd4a370b5a33cd9b8c5589ec3f",
     "modules/async/promise.luau": "fa444517b2ff2f18b28b04e4524bd580847862a513e4870286e69ce2ec69b6ac",
     "modules/async/task.luau": "db2e9fa466e178fa6193e1eb68c5849de5b96cdda98caca811ec739987d05f85",
@@ -102,6 +102,6 @@
     "modules/system/registry.luau": "bd73f138d3c32de29366fd5961522534de54dde1b3a183e23e39ca680562b4de",
     "modules/web/console.luau": "b26d2aff72b0d3bef484cb6ce40d3ed407d3335058ea95bc67bcef6f579ba297",
     "modules/web/document.luau": "8f7f632a95380cd5061a72cb8eac22f146e8502946d7b776f887cdf90c9dfde2",
-    "process-globals.luau": "1499f8fd9408e16d1f1f4e7758381545d129829d839f3db9461b3651d42160cb"
+    "process-globals.luau": "878aadec298ddb0a4d123405800166fc3524b2fb76e6aed7067cbf2feb79a731"
   }
 }

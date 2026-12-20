@@ -14,6 +14,13 @@ static bool reserved(std::string part) {
         (part.size()==4 && (part.substr(0,3)=="com"||part.substr(0,3)=="lpt") && part[3]>='0'&&part[3]<='9');
 }
 bool validPackageName(const std::string& name) {
+    auto separator=name.find(':');
+    if(separator!=std::string::npos) {
+        auto alias=name.substr(0,separator);
+        return name.find(':',separator+1)==std::string::npos&&alias.find('/')==std::string::npos&&
+            alias!="git"&&alias!="path"&&alias!="file"&&alias!="http"&&alias!="https"&&alias!="default"&&
+            validPackageName(alias)&&validPackageName(name.substr(separator+1));
+    }
     if(name.empty()||name.size()>120)return false;
     size_t start=0,count=0;
     do {

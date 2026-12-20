@@ -11,13 +11,15 @@ int main(){
     try {
         write(root/"src/main.luau","");write(root/"src/system/fs.luau","return {}");
         write(root/"packages/scope/pkg/src/init.luau","return {}");
-        write(root/"packages/.xtpkg-imports.json",R"({"scope/pkg":{"path":"./scope/pkg","entry":"src/init.luau"}})");
+        write(root/"packages/.xtpkg-imports.json",R"({"custom:scope/pkg":{"path":"./scope/pkg","entry":"src/init.luau"},"scope/pkg":{"path":"./scope/pkg","entry":"src/init.luau"}})");
         auto file=root/"src/main.luau";std::vector<std::string> natives{"system/fs"};
         check(resolve(file,"@luauxtx/system/fs",natives).native=="system/fs","Explicit native precedence");
         check(resolve(file,"@xtx/system/fs",natives).native=="system/fs","Short native prefix bypasses local files");
         check(resolve(file,"@xtx/missing",natives).error.find("Unknown native")!=std::string::npos,"Unknown native alias");
         check(resolve(file,"system/fs",natives).path==resolveFile(root/"src/system/fs"),"Legacy local override");
         check(resolve(file,"scope/pkg",natives).path==resolveFile(root/"packages/scope/pkg/src/init.luau"),"Scoped package entry");
+        check(resolve(file,"custom:scope/pkg",natives).path==resolveFile(root/"packages/scope/pkg/src/init.luau"),"Qualified import");
+        check(!validPackageName("git:foo")&&!validPackageName("a:b:c")&&!validPackageName("a:../file"),"Invalid qualifiers");
         check(!resolve(file,"missing",natives).error.empty(),"Missing package diagnostic");
         write(root/"src/packages/.xtpkg-imports.json",R"({"scope/pkg":{"path":"../escape","entry":"init.luau"}})");
         check(!resolve(file,"scope/pkg",natives).error.empty(),"Invalid nearest map must block ancestor fallback");

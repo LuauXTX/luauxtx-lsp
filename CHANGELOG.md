@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.3.0
+
+- Resolve registry-qualified XTPKG imports and package-local aliases in completion and navigation.
+- Support project registry mappings, format 3 lockfiles and registry-aware package suggestions.
+- Add types for asynchronous runtime DLL inspection.
+
 ## 0.2.1
 
 - Add completion and type checking for `isBundled`, `stat`, `size`, `hash` and `readRange` on the assets module and `process.bundle`.

@@ -47,6 +47,7 @@ assets.extract("example",folder,{overwrite=false,onProgress=function(done,total)
     local left:number=total-done
 end}):await()
 local exists:boolean=assets.exists("example")
+local digest:string=process.inspectRuntime("runtime.dll"):await().sha256
 local elevated:boolean=process.isElevated()
 local code:number?=process.elevate({executable=process.executable,args={"--ok"},wait=true}):await().code
 local bundle=process.bundle

@@ -19,3 +19,9 @@ test('build-only manifests, Windows versions and array settings',()=>{
     assert.deepEqual(parsed.sections.build.include,['icons/**','a,b']);
     assert.equal(validateManifest(parseManifest('[build]\nstrip="false"\n[build.windows]\nexecutionLevel="invalid"\nproductVersion="1.65536"')).length,3);
 });
+test('registry-qualified dependencies preserve strict package names',()=>{
+    const data=manifest.replace('"scope/package"','"tools:scope/package"')+'[registries]\ntools="https://example.test/index"\n';
+    assert.deepEqual(validateManifest(parseManifest(data)),[]);
+    assert.ok(validateManifest(parseManifest(data.replace('tools:','git:'))).length);
+    assert.ok(validateManifest(parseManifest(data.replace('name="example"','name="tools:example"'))).length);
+});

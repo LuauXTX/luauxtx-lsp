@@ -22,6 +22,7 @@ type XtxBundle = {
 }
 type XtxProcess = {
     executable:string, executableDir:string, bundle:XtxBundle?, readLine:()->string?,
+    inspectRuntime:(path:string)->XtxPromise<{size:number,sha256:string,version:string?,compatible:boolean,reason:string?,isPE:boolean,abiVersion:number?}>,
     isElevated:()->boolean,
     elevate:(options:{executable:string,args:{string}?,wait:boolean?})->XtxPromise<{pid:number,code:number?}>,
     argv: {string}, cwd: () -> string, getenv: (name: string) -> string?,

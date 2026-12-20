@@ -10,13 +10,22 @@ def main():
         for name,field in [('first','fromFirst'),('second','fromSecond')]:
             root=base/name;package=root/'packages/pkg';package.mkdir(parents=True)
             (package/'init.luau').write_text(f'return {{{field}=true}}')
-            (root/'packages/.xtpkg-imports.json').write_text(json.dumps({'pkg':{'path':'./pkg','entry':'init.luau'}}))
+            other=root/'packages/_r/hash/pkg';other.mkdir(parents=True)
+            (other/'init.luau').write_text('return {qualifiedOnly=true}')
+            (root/'packages/.xtpkg-imports.json').write_text(json.dumps({
+                'pkg':{'path':'./pkg','entry':'init.luau'},
+                'other:pkg':{'path':'./_r/hash/pkg','entry':'init.luau'},
+            }))
             (root/'main.luau').write_text('');roots.append(root)
         with Client(a.server.resolve(),roots[0],{'index':{'enabled':False}},[roots[1]]) as c:
             for root,field in zip(roots,['fromFirst','fromSecond']):
                 main=root/'main.luau';text='local package=require("pkg")\npackage.';c.open(main,text)
                 items=c.request('textDocument/completion',{'textDocument':{'uri':main.as_uri()},'position':{'line':1,'character':8}})
                 assert any(i['label']==field for i in items),items
+            qualified=roots[0]/'qualified.luau';qualified.write_text('')
+            c.open(qualified,'local package=require("other:pkg")\npackage.')
+            items=c.request('textDocument/completion',{'textDocument':{'uri':qualified.as_uri()},'position':{'line':1,'character':8}})
+            assert any(i['label']=='qualifiedOnly' for i in items) and not any(i['label']=='fromFirst' for i in items),items
             root=roots[0];main=root/'main.luau';(root/'system').mkdir();(root/'system/fs.luau').write_text('return {localOverride=true}')
             text='local fs=require("system/fs")\nfs.';c.change(main,text,2)
             items=c.request('textDocument/completion',{'textDocument':{'uri':main.as_uri()},'position':{'line':1,'character':3}})

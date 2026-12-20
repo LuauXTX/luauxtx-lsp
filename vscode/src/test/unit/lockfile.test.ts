@@ -22,3 +22,12 @@ test('unknown formats, duplicate fields and unsafe package identities fail',()=>
     assert.throws(()=>parseLock(lock+'version = "1.2.0"\n'));
     assert.throws(()=>parseLock(lock.replace('[packages."scope/pkg"]','[packages."../escape"]')));
 });
+test('format-3 registry aliases reference independent package records',()=>{
+    const id='c'.repeat(64)+':scope/pkg';
+    const data=lock.replace('lock_version = 2','lock_version = 3\n'+
+        'defaultRegistry = "https://example.test"\nregistries = "{}"\nreferences = '+JSON.stringify(JSON.stringify({'tools:scope/pkg':id})))
+        .replace('roots = "{\\"scope/pkg','roots = "{\\"tools:scope/pkg').replace('[packages."scope/pkg"]','[packages."'+id+'"]')+'references = "{}"\n';
+    const parsed=parseLock(data);
+    assert.equal(parsed.references?.['tools:scope/pkg'],id);
+    assert.equal(parsed.packages[id].version,'1.2.0');
+});

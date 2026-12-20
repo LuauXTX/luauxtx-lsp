@@ -44,7 +44,7 @@ export function registerManifest(context:vscode.ExtensionContext) {
                 if(section==='dependencies' && !line.trimStart().startsWith('['))return cachedPackageNames(path.dirname(document.uri.fsPath)).map(name=>{
                     const item=new vscode.CompletionItem(name,vscode.CompletionItemKind.Module);item.insertText=`"${name}" = "*"`;item.detail='Installed package or local registry metadata';return item;
                 });
-                const names=line.trimStart().startsWith('[')||!section?['package','dependencies','scripts','bin',...Object.keys(buildKeys)]:section==='package'?['name','version','entry','description','license','repository']:Object.hasOwn(buildKeys,section)?buildKeys[section]:[];
+                const names=line.trimStart().startsWith('[')||!section?['package','registries','dependencies','scripts','bin',...Object.keys(buildKeys)]:section==='package'?['name','version','entry','description','license','repository']:Object.hasOwn(buildKeys,section)?buildKeys[section]:[];
                 return names.map(name=>{
                     const item=new vscode.CompletionItem(name,vscode.CompletionItemKind.Property);
                     item.documentation=manifestDocs[name];
@@ -63,7 +63,7 @@ export function registerManifest(context:vscode.ExtensionContext) {
                 const parsed=parseManifest(document.getText());const declaration=parsed.declarations.find(d=>d.line===position.line&&position.character>=d.start&&position.character<=d.end);
                 if(!declaration)return undefined;
                 const installed=packagesFrom(path.dirname(document.uri.fsPath)).find(p=>p.name===declaration.key);
-                let locked;try{locked=parseLock(readBounded(path.join(path.dirname(document.uri.fsPath),'xtpkg.lock'),4*1024*1024)).packages[declaration.key];}catch{/* Optional metadata. */}
+                let locked;try{const lock=parseLock(readBounded(path.join(path.dirname(document.uri.fsPath),'xtpkg.lock'),4*1024*1024));locked=lock.packages[lock.references?.[declaration.key]??declaration.key];}catch{/* Optional metadata. */}
                 const description=declaration.section==='dependencies'?`${installed?'Installed':'Declared'} dependency **${declaration.key}**${installed?.version?` (${installed.version})`:''}.\n\nSpecification: \`${declaration.value}\`${locked?`\n\nLocked: ${locked.version}, revision \`${locked.revision}\``:''}`:manifestDocs[declaration.key];
                 return description?new vscode.Hover(description):undefined;
             },

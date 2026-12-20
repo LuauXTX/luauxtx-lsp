@@ -8,7 +8,7 @@ static analysis without starting LuauXTX or XTPKG.
 ## Install
 
 Install the VSIX for your OS/architecture using **Extensions: Install from VSIX**
-or `code --install-extension luauxtx-0.2.1-win32-x64.vsix`. The executable,
+or `code --install-extension luauxtx-0.3.0-win32-x64.vsix`. The executable,
 32 native-module declarations and language client ship together; no server
 download or runtime installation is needed for analysis.
 
@@ -116,6 +116,12 @@ dependency maps, exact entrypoints and canonical file identities match LuauXTX.
 Invalid nearest records block fallback. Paths cannot escape their packages.
 Map, manifest, lockfile and module watches invalidate analysis without restart.
 
+Use the same registry-qualified dependency name in the manifest and in
+`require("tools:author/widget")`. A package can bind `tools` to a different
+registry through its own nested map. The extension recognizes `[registries]`,
+reads format 2 and format 3 locks for hover information, and qualifies
+cached suggestions by the registry that supplied the index.
+
 The extension validates the scalar TOML format actually accepted by XTPKG,
 including package fields, dependency ranges, scripts and executable declarations.
 It reads existing lock/import metadata and bounded local registry/cache metadata;
@@ -185,7 +191,7 @@ second pass for closed expressions such as `require(pathFor("local"))`.
 Enable it in trusted projects through the user setting
 `luauxtx.analysis.evaluation.enabled`. Static analysis remains active.
 
-The 0.2.1 definitions cover `@xtx/assets`, `@xtx/system/registry`,
+The 0.3.0 definitions cover `@xtx/assets`, `@xtx/system/registry`,
 `@xtx/system/os`, the global `process` and its packaged `bundle`. Both module
 prefixes work. Asset declarations include metadata, hashing, partial reads,
 bundle detection and extraction progress callbacks. The manifest editor understands the build, metadata and Windows
@@ -262,5 +268,5 @@ on individual native members, a broader code-action test corpus and better types
 in dynamic third-party packages. This server cannot infer an accurate API from
 arbitrary runtime metaprogramming without package-side annotations. The native
 CLI currently reports the upstream engine version (1.70.1); extension/distribution
-version metadata is 0.2.1. Release workflows prepare drafts; no publishing happens
+version metadata is 0.3.0. Release workflows prepare drafts; no publishing happens
 during development or normal installation.
