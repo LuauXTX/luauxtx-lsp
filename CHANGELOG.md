@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.4.0
+
+- Add LuauXTX desktop and worker APIs, streaming IO, IPC, SQLite, XML, compression and diagnostics.
+- Type cancellable Promises, interactive children, file handles, asset streams and FFI pointer slots.
+
 ## 0.3.0
 
 - Resolve registry-qualified XTPKG imports and package-local aliases in completion and navigation.

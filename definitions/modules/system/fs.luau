@@ -1,3 +1,9 @@
+local Async = require("@xtx/async/promise")
+type XtxPromise<T...> = Async.Promise<T...>
+local Streams = require("@xtx/stream")
+type XtxReadable = Streams.Readable
+type XtxWritable = Streams.Writable
+-- Module declarations
 -- Filesystem API declarations. These files are parsed, never executed.
 export type FileError = {code: string, osCode: number?, message: string, operation: string, path: string}
 type Promise<T...> = {
@@ -14,7 +20,23 @@ export type WriteOptions = {overwrite: boolean?, atomic: boolean?}
 export type CheckOptions = {
     rejectSymlinks: boolean?, rejectReparsePoints: boolean?, allowMissing: boolean?, recursive: boolean?,
 }
+export type Handle = {
+    read:(self:Handle,length:number?)->XtxPromise<string?>,write:(self:Handle,data:string|buffer)->XtxPromise<number>,
+    seek:(self:Handle,offset:number,origin:("start"|"current"|"end")?)->XtxPromise<number>,
+    truncate:(self:Handle,size:number)->XtxPromise<()>,flush:(self:Handle)->XtxPromise<()>,close:(self:Handle)->XtxPromise<()>,
+}
+export type Mapping = {read:(self:Mapping,offset:number,length:number)->string,size:(self:Mapping)->number,close:(self:Mapping)->()}
+export type Change = {kind:"create"|"modify"|"delete"|"rename"|"rescan",path:string?,oldPath:string?,paths:{string}}
+export type Watcher = {
+    next:(self:Watcher)->XtxPromise<Change?>,close:(self:Watcher)->(),cancel:(self:Watcher)->(),
+    onChange:(self:Watcher,callback:(Change)->())->XtxPromise<()>,done:XtxPromise<()>?,
+}
 type FileSystem = {
+    open:(path:string,mode:("r"|"w"|"wx"|"a"|"r+"|"w+")?)->XtxPromise<Handle>,
+    reader:(path:string,chunkSize:number?)->XtxPromise<XtxReadable>,
+    writer:(path:string,mode:("wx"|"w"|"a")?)->XtxPromise<XtxWritable>,
+    map:(path:string)->XtxPromise<Mapping>,
+    watch:(path:string,options:{recursive:boolean?}?)->Watcher,
     read: (path: string) -> Promise<string>,
     --- Write raw bytes. Atomic mode stages next to the destination. Set overwrite=false for exclusive creation.
     write: (path: string, contents: string | buffer, options: WriteOptions?) -> Promise<nil>,

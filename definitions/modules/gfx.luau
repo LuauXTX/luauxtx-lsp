@@ -48,6 +48,9 @@ export type WindowOptions = {title:string?,width:number?,height:number?,resizabl
 type Graphics = {
     --- Read OS clipboard text, or nil when no text is available.
     getClipboardText:()->string?,
+    getClipboardImage:()->{width:number,height:number,data:buffer}?,
+    setClipboardImage:(image:{width:number,height:number,data:buffer})->(),
+    getClipboardFiles:()->{string}?,setClipboardFiles:(paths:{string})->(),
     --- Set the OS clipboard to UTF-8 text without NUL bytes.
     setClipboardText:(text:string)->(),
     run:(startup:()->())->(),createWindow:(options:WindowOptions)->Window,

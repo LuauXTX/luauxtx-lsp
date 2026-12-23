@@ -41,11 +41,16 @@ export type Library = {
 }
 export type Bindings = { [string]: Signature | string }
 export type BoundLibrary = Library & { [string]: BoundFunction }
+export type LayoutSpec = Scalar | "ptr" | "pointer" | "string" | {struct:{LayoutSpec}} | {array:LayoutSpec,count:number}
+export type Layout = {size:number,alignment:number,offsets:{number}?,fields:{Layout}?,element:Layout?}
 type FFI = {
+    layout:(spec:LayoutSpec,abi:Abi?)->Layout,
+    readPointer:(slot:Address,offset:number?)->Pointer?,
+    writePointer:(slot:Address,value:Address?,offset:number?)->(),
     --- Load a trusted native library. Requires --allow-ffi and bypasses the Luau sandbox.
     load: ((path: string) -> Library) & ((path: string, bindings: Bindings) -> BoundLibrary),
     --- Allocate 1 byte to 64 MiB of zero-initialized native memory.
-    alloc: (byteCount: number) -> Memory,
+    alloc: (byteCount: number, alignment:number?) -> Memory,
     --- Copy bytes from readable memory. External memory must be live.
     read: (address: Address, offset: number, length: number) -> string,
     write: (address: Address, offset: number, bytes: string | buffer) -> (),

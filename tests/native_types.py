@@ -113,11 +113,33 @@ local bulk=ffi.load("./example.dll", {add="(i32, i32) -> i32", twice="(i32, (i32
 local function double(n:number):number return n*2 end
 local result:number=bulk.add(short(10,20),bulk.twice(3,double))
 bulk:bind("store","(pointer, u8) -> void")
+local stream=require("@xtx/stream")
+local source:stream.Readable=files.reader("data",128):await()
+source:onData(function(chunk) print(#chunk) end)
+local f:files.Handle=files.open("data","r"):await()
+local offset:number=f:seek(0,"end"):await()
+files.watch("src",{recursive=true}):onChange(function(change) print(change.kind) end)
+local thread=require("@luauxtx/thread")
+local pool:thread.Pool=thread.pool("./worker",2)
+local aligned=ffi.alloc(32,16)
+local layout:ffi.Layout=ffi.layout({array="u16",count=4})
+ffi.writePointer(aligned,nil)
+local child=process.start("echo",{"hello"})
+child.stdout:onData(function(bytes) print(bytes) end)
+local db=require("@xtx/database/sqlite").open():await()
+local changed:number=db:execute("select ?",{42}):await()
+db:transaction(function(tx) tx:execute("delete from items"):await() end):await()
+local count:number=db:transaction(function(tx) return tx:execute("delete from items") end):await()
+local line:string?=require("@xtx/cli/input").readLine():await()
+local compressed= require("@xtx/compression")
+local active:boolean=require("@xtx/modules").isLoaded("./worker")
+local blob:stream.Readable=assets.reader("file.bin")
 '''
             client.open(main,text)
             diagnostics=client.request('textDocument/diagnostic',{'textDocument':{'uri':main.as_uri()}})
             assert not [i for i in diagnostics['items'] if i.get('severity')==1],diagnostics
-            invalid=['assets.size(1)','assets.readRange("a",false,2)','assets.hash("example","bad")',
+            invalid=['db:transaction(function(tx) tx:execute(false) end)','files.open("file","bad")','thread.pool("x","many")','process.start(false)','ffi.alloc(4,"bad")',
+                     'thread.spawn(false)','source:read("huge")','assets.size(1)','assets.readRange("a",false,2)','assets.hash("example","bad")',
                      'assets.extract("test",folder,{onProgress=true})','local wrongSize:string=assets.stat("a").size',
                      'ffi.alloc("four")','memory:read(0,"four")','lib:bind("x",42)','ffi.load("example.dll",42)',
                      'ffi.read(123,0,1)','ffi.write(memory,0,true)','ffi.copy(memory,nil,0)','ffi.offset(view,false)',

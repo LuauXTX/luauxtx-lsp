@@ -1,3 +1,6 @@
+local Streams = require("@xtx/stream")
+type XtxReadable = Streams.Readable
+-- Module declarations
 export type ExtractOptions = {
     overwrite:boolean?, sha256:string?, onProgress:((bytesWritten:number,totalBytes:number)->())?,
 }
@@ -15,6 +18,7 @@ export type Assets = {
     stat: (name:string)->AssetStat,
     size: (name:string)->number,
     hash: (name:string,algorithm:HashAlgorithm)->string,
+    reader:(name:string,chunkSize:number?)->XtxReadable,
     readRange: (name:string,offset:number,length:number)->string,
     list: ()->{string},
     read: (name:string)->string,
